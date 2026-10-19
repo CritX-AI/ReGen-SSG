@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- Add the statically supplied `PageParser` API for additional content formats, with the same translation, route, metadata and transactional-output checks as stock YAML.
+- Add `render_document` for offline inline Tera templates with HTML-escaped JSON values and explicit trusted `safe` fragments.
+- Preserve native template error causes and retain the previous output when custom input is invalid, undecodable or rejected by its parser.
+- Keep the stock YAML CLI and default feature selection unchanged.
+
 ## 1.1.1
 
 - Documentation: move grouped navigation from the sidebar to header panels, with hover on desktop and a raised mobile Documentation menu; make build-reference configuration headings shareable; align the CI and coverage badges; and straighten architecture routes with clearer node contrast.

@@ -4,7 +4,10 @@
 //! failures directly. Real I/O errors must propagate rather than yield plausible
 //! HTML, partial copies, or manifests that claim unreadable files were inventoried.
 
-use super::{copy_public, escape_html, file_digest, ordered_group_by, write_manifest, xml_escape};
+use super::{
+    copy_public, escape_html, file_digest, ordered_group_by, render_document, write_manifest,
+    xml_escape,
+};
 use crate::test_support::tempdir;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -18,6 +21,43 @@ fn html_escaping_treats_existing_entities_as_untrusted_text_and_preserves_unicod
         String::from_utf8(output).unwrap(),
         "&lt;&amp;&gt;&quot;&#x27; café 東京 𐍈 &amp;amp;"
     );
+}
+
+#[test]
+fn standalone_document_rendering_escapes_values_and_allows_explicit_safe_fragments() {
+    let data = serde_json::json!({
+        "unsafe": "<script>alert(\"x\")</script>",
+        "trusted": "<strong>trusted</strong>",
+    });
+
+    let rendered =
+        render_document("{{ unsafe }}|{{ trusted | safe }}", &data).expect("document renders");
+
+    assert_eq!(
+        rendered,
+        "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;|<strong>trusted</strong>"
+    );
+}
+
+#[test]
+fn standalone_document_rendering_requires_object_data() {
+    for data in [
+        serde_json::Value::Null,
+        serde_json::json!([]),
+        serde_json::json!("text"),
+        serde_json::json!(true),
+    ] {
+        assert!(render_document("{{ value }}", &data).is_err());
+    }
+}
+
+#[test]
+fn standalone_document_rendering_preserves_template_and_missing_value_errors() {
+    let data = serde_json::json!({"value": "text"});
+    for template in ["{% if %}", "{{ absent }}"] {
+        let error = render_document(template, &data).expect_err("invalid document must fail");
+        assert!(error.downcast_ref::<tera::Error>().is_some());
+    }
 }
 
 #[test]

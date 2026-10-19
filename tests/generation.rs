@@ -2240,3 +2240,100 @@ fn regression_modes_parse_exact_spellings_and_reject_invalid_build_settings() {
     assert_eq!(previous, snapshot(&root.join("dist")));
     assert!(!root.join(".regen-stage").exists());
 }
+
+struct NoteParser {
+    extensions: &'static [&'static str],
+    template: &'static str,
+}
+
+impl regen::PageParser for NoteParser {
+    fn extensions(&self) -> &'static [&'static str] {
+        self.extensions
+    }
+
+    fn parse(&self, input: regen::PageInput<'_>) -> anyhow::Result<regen::ParsedPage> {
+        anyhow::ensure!(!input.text.is_empty(), "empty note");
+        Ok(regen::ParsedPage {
+            title: input.text.to_owned(),
+            description: input.language.to_owned(),
+            template: self.template.to_owned(),
+            slug: None,
+            data: BTreeMap::from([("source".to_owned(), serde_json::json!(input.relative_path))]),
+        })
+    }
+}
+
+#[test]
+fn custom_pages_share_routes_escaping_and_transactional_rejection() {
+    let site = fixture();
+    let root = site.path();
+    let parser = NoteParser {
+        extensions: &["note"],
+        template: "note.html",
+    };
+    fs::write(
+        root.join("templates/note.html"),
+        "<title>{{ page.title }}</title><p>{{ page.data.source }}</p>",
+    )
+    .unwrap();
+    for language in ["en", "de"] {
+        let pages = root.join("content").join(language).join("pages");
+        fs::remove_file(pages.join("about.yaml")).unwrap();
+        fs::write(pages.join("about.NOTE"), "<bounded>").unwrap();
+    }
+    let summary = regen::build_with_parser(root, &regen::BuildOptions::default(), &parser).unwrap();
+    assert_eq!(summary.pages, 4);
+    for (route, language) in [("about", "en"), ("de/about", "de")] {
+        assert_eq!(
+            fs::read_to_string(root.join("dist").join(route).join("index.html")).unwrap(),
+            format!("<title>&lt;bounded&gt;</title><p>{language}/pages/about.NOTE</p>")
+        );
+    }
+    let previous = snapshot(&root.join("dist"));
+    regen::build_with_parser(root, &regen::BuildOptions::default(), &parser).unwrap();
+    assert_eq!(snapshot(&root.join("dist")), previous);
+    assert_rejected_without_replacement(root, &previous);
+    for invalid in [
+        NoteParser {
+            extensions: &["yaml"],
+            template: "note.html",
+        },
+        NoteParser {
+            extensions: &["note", "NOTE"],
+            template: "note.html",
+        },
+        NoteParser {
+            extensions: &[".note"],
+            template: "note.html",
+        },
+        NoteParser {
+            extensions: &["note"],
+            template: "../outside.html",
+        },
+    ] {
+        assert!(regen::build_with_parser(root, &regen::BuildOptions::default(), &invalid).is_err());
+        assert_eq!(snapshot(&root.join("dist")), previous);
+    }
+    let note = root.join("content/en/pages/about.NOTE");
+    for invalid in [b"".as_slice(), b"\xff"] {
+        fs::write(&note, invalid).unwrap();
+        assert!(regen::build_with_parser(root, &regen::BuildOptions::default(), &parser).is_err());
+        assert_eq!(snapshot(&root.join("dist")), previous);
+        assert!(!root.join(".regen-stage").exists());
+    }
+    fs::write(&note, "<bounded>").unwrap();
+    let extensionless = root.join("content/en/pages/about");
+    fs::rename(&note, &extensionless).unwrap();
+    assert!(regen::build_with_parser(root, &regen::BuildOptions::default(), &parser).is_err());
+    assert_eq!(snapshot(&root.join("dist")), previous);
+    fs::rename(&extensionless, &note).unwrap();
+    let yaml = fs::read_to_string(root.join("content/en/pages/index.yaml")).unwrap();
+    fs::write(
+        root.join("content/en/pages/about.yaml"),
+        yaml.replace("slug: \"\"", "slug: different"),
+    )
+    .unwrap();
+    assert!(regen::build_with_parser(root, &regen::BuildOptions::default(), &parser).is_err());
+    assert_eq!(snapshot(&root.join("dist")), previous);
+    assert!(!root.join(".regen-stage").exists());
+}

@@ -23,6 +23,7 @@ use config::Config;
 use config::ResolvedBuild;
 pub use config::{BuildOptions, RegressionCheckMode};
 use content::{Content, route};
+pub use content::{PageInput, PageParser, ParsedPage};
 use files::{PathCases, Transaction, files, output_file, read_text, reject_symlinks, write_output};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -112,19 +113,83 @@ pub fn build(root: &Path) -> Result<BuildSummary> {
 /// In addition to [`build`]'s errors, rejects unknown profiles, inheritance cycles
 /// and effective hooks or minification unavailable in this executable's features.
 pub fn build_with_options(root: &Path, options: &BuildOptions<'_>) -> Result<BuildSummary> {
+    build_with_options_and_parser(root, options, None)
+}
+
+/// Build with a statically supplied parser for additional page-source extensions.
+///
+/// The parser is invoked only for extensions returned by
+/// [`PageParser::extensions`]. Stock `.yaml` pages continue to use ReGen's strict
+/// built-in parser. Parser output goes through the same metadata, route, output
+/// collision, and transactional installation checks as YAML pages.
+///
+/// # Errors
+///
+/// Returns an error for invalid parser declarations or parser output, unsafe paths,
+/// duplicate IDs/routes, rendering or optimization failures, unrecognized output
+/// ownership, or filesystem failures. Input and rendering errors leave the previous
+/// site intact.
+pub fn build_with_parser(
+    root: &Path,
+    options: &BuildOptions<'_>,
+    parser: &dyn PageParser,
+) -> Result<BuildSummary> {
+    build_with_options_and_parser(root, options, Some(parser))
+}
+
+/// Render one standalone HTML document from an inline Tera template.
+///
+/// `template` is interpreted without reading any files. `data` must be a JSON
+/// object; its members are available as top-level Tera values. Interpolated
+/// values are HTML-escaped by default, while trusted template authors can opt
+/// into Tera's `safe` filter for prevalidated inline HTML, CSS, JSON or scripts.
+/// This API does not load resources, execute hooks or make network requests.
+///
+/// # Errors
+///
+/// Returns an error when `data` is not an object, the template is invalid, or
+/// Tera cannot render the template with the supplied data.
+pub fn render_document(template: &str, data: &serde_json::Value) -> anyhow::Result<String> {
+    data.as_object()
+        .ok_or_else(|| anyhow::anyhow!("document data must be a JSON object"))?;
+    // JSON values are serializable and their object keys are strings; the
+    // object check above establishes Tera's remaining context requirement.
+    let context = Context::from_serialize(data).expect("JSON object serializes to a Tera context");
+
+    let mut tera = tera_engine();
+    tera.add_raw_template("document.html", template)
+        .context("cannot load document template")?;
+    tera.render("document.html", &context)
+        .context("cannot render document template")
+}
+
+fn tera_engine() -> Tera {
+    let mut tera = Tera::new();
+    // Every loaded template is HTML, including mixed-case filename extensions.
+    tera.autoescape_on([""]);
+    tera.set_escape_fn(escape_html);
+    tera.register_filter("group_by", ordered_group_by);
+    tera
+}
+
+fn build_with_options_and_parser(
+    root: &Path,
+    options: &BuildOptions<'_>,
+    parser: Option<&dyn PageParser>,
+) -> Result<BuildSummary> {
     reject_symlinks(root)?;
     let root = fs::canonicalize(root).context("site directory does not exist")?;
     let config = Config::load(&root)?;
     let settings = config.resolve_build(options)?;
     #[cfg(not(feature = "hooks"))]
     {
-        build_site(&root, &config, &settings)
+        build_site(&root, &config, &settings, parser)
     }
     #[cfg(feature = "hooks")]
     {
         let output = root.join(if settings.review { "review" } else { "dist" });
         let built = hooks::run_pre(&settings, &root, &output)
-            .and_then(|()| build_site(&root, &config, &settings));
+            .and_then(|()| build_site(&root, &config, &settings, parser));
         let post = hooks::run_post(&settings, &root, &output, built.as_ref().err());
         match (built, post) {
             (Ok(summary), Ok(())) => Ok(summary),
@@ -140,8 +205,16 @@ pub fn build_with_options(root: &Path, options: &BuildOptions<'_>) -> Result<Bui
     }
 }
 
-fn build_site(root: &Path, config: &Config, settings: &ResolvedBuild) -> Result<BuildSummary> {
-    let mut content = Content::load(root, config)?;
+fn build_site(
+    root: &Path,
+    config: &Config,
+    settings: &ResolvedBuild,
+    parser: Option<&dyn PageParser>,
+) -> Result<BuildSummary> {
+    let mut content = match parser {
+        Some(parser) => Content::load_with_parser(root, config, Some(parser))?,
+        None => Content::load(root, config)?,
+    };
     let template_root = root.join("templates");
     let mut templates = Vec::new();
     for source in files(&template_root, false)? {
@@ -160,11 +233,7 @@ fn build_site(root: &Path, config: &Config, settings: &ResolvedBuild) -> Result<
             .replace(std::path::MAIN_SEPARATOR, "/");
         templates.push((name, read_text(&source)?));
     }
-    let mut tera = Tera::new();
-    // Every loaded template is HTML, including mixed-case filename extensions.
-    tera.autoescape_on([""]);
-    tera.set_escape_fn(escape_html);
-    tera.register_filter("group_by", ordered_group_by);
+    let mut tera = tera_engine();
     tera.add_raw_templates(templates)
         .map_err(|error| anyhow::anyhow!("cannot load templates: {error}"))?;
     let public_root = root.join("public");

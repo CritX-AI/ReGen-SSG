@@ -31,6 +31,49 @@ pub(crate) struct Localized {
     pub pages: BTreeMap<String, Page>,
 }
 
+/// Input supplied to a [`PageParser`] for one page source.
+///
+/// `relative_path` is relative to the site's `content/` directory and uses `/`
+/// separators. The text has already passed ReGen's bounded UTF-8 file read.
+#[derive(Clone, Copy, Debug)]
+pub struct PageInput<'a> {
+    /// Portable source path, such as `en/pages/about.md`.
+    pub relative_path: &'a str,
+    /// Configured language code for this page.
+    pub language: &'a str,
+    /// Extensionless translation identity, such as `about` or `guide/intro`.
+    pub id: &'a str,
+    /// Authored source text.
+    pub text: &'a str,
+}
+
+/// Metadata and template data returned by a [`PageParser`].
+#[derive(Debug)]
+pub struct ParsedPage {
+    /// Localized page title, also used in navigation.
+    pub title: String,
+    /// Localized description made available to the selected template.
+    pub description: String,
+    /// Portable `.html` path relative to `templates/`.
+    pub template: String,
+    /// Optional route suffix; `None` uses the page ID basename.
+    pub slug: Option<String>,
+    /// JSON-compatible template values.
+    pub data: BTreeMap<String, serde_json::Value>,
+}
+
+/// Statically supplied parser for additional page-source extensions.
+///
+/// Extensions are portable ASCII suffix names without a leading dot. They are
+/// matched case-insensitively, and `yaml` is reserved for ReGen's stock parser.
+pub trait PageParser {
+    /// Return the complete extension declaration for this parser.
+    fn extensions(&self) -> &'static [&'static str];
+
+    /// Parse one bounded page source into ReGen page metadata.
+    fn parse(&self, input: PageInput<'_>) -> anyhow::Result<ParsedPage>;
+}
+
 /// Resolved page metadata with an explicit extension point for template-specific data.
 #[derive(Serialize)]
 pub(crate) struct Page {
@@ -46,12 +89,51 @@ pub(crate) struct Page {
     pub data: BTreeMap<String, Value>,
 }
 
+fn parser_extensions(parser: Option<&dyn PageParser>) -> Result<BTreeSet<String>> {
+    let mut extensions = BTreeSet::new();
+    let Some(parser) = parser else {
+        return Ok(extensions);
+    };
+    for extension in parser.extensions() {
+        ensure!(
+            !extension.is_empty() && !extension.contains('/'),
+            "page parser extension {extension:?} must be one portable path segment"
+        );
+        portable_path(extension)
+            .with_context(|| format!("invalid page parser extension {extension:?}"))?;
+        ensure!(
+            !extension.contains('.'),
+            "page parser extension {extension:?} must omit the leading dot and contain no periods"
+        );
+        ensure!(
+            !extension.eq_ignore_ascii_case("yaml"),
+            "page parser extension {extension:?} conflicts with the built-in YAML parser"
+        );
+        let normalized = extension.to_ascii_lowercase();
+        ensure!(
+            extensions.insert(normalized),
+            "page parser declares a duplicate extension {extension:?}"
+        );
+    }
+    Ok(extensions)
+}
+
 impl Content {
-    /// Load required locale content using an already validated configuration.
-    ///
-    /// Returns errors for invalid layout or YAML, unsafe page paths, reserved or
-    /// duplicate routes, missing homepages, and mismatched translation IDs.
+    /// Load required locale content using the stock YAML page parser.
     pub(crate) fn load(root: &Path, config: &Config) -> Result<Self> {
+        Self::load_with_parser(root, config, None)
+    }
+
+    /// Load locale content with an optional statically supplied page parser.
+    ///
+    /// Returns errors for invalid layout or page metadata, unsafe paths, reserved
+    /// or duplicate routes and IDs, missing homepages, and mismatched translation IDs.
+    pub(crate) fn load_with_parser(
+        root: &Path,
+        config: &Config,
+        parser: Option<&dyn PageParser>,
+    ) -> Result<Self> {
+        let extensions = parser_extensions(parser)?;
         let content_root = root.join("content");
         let language_codes: BTreeSet<&str> = config
             .languages
@@ -73,6 +155,10 @@ impl Content {
                 )
             })
             .collect();
+        let mut page_sources: BTreeMap<String, BTreeMap<String, PathBuf>> = localized
+            .keys()
+            .map(|code| (code.clone(), BTreeMap::new()))
+            .collect();
         let mut routes: BTreeMap<String, &Path> = BTreeMap::new();
         let mut output_cases = PathCases::default();
         output_cases
@@ -87,6 +173,10 @@ impl Content {
             let relative = path
                 .strip_prefix(&content_root)
                 .expect("content_files returns descendants of content/");
+            let relative_path = relative
+                .to_str()
+                .expect("visit_tree validates UTF-8 paths")
+                .replace(std::path::MAIN_SEPARATOR, "/");
             let mut components = relative.components();
             let code = components
                 .next()
@@ -105,9 +195,21 @@ impl Content {
             let page_path = locale_path
                 .strip_prefix("pages")
                 .expect("content_files validates the locale layout");
-            let id = page_id(page_path)
+            let (id, is_yaml) = page_id(page_path, &extensions)
                 .with_context(|| format!("invalid content file {}", path.display()))?;
-            let page = read_page(path, &id)?;
+            if let Some(previous) = page_sources
+                .get_mut(code)
+                .expect("content_files validates configured locales")
+                .insert(id.clone(), path.clone())
+            {
+                bail!(
+                    "{} and {} have duplicate extensionless page ID {:?}",
+                    previous.display(),
+                    path.display(),
+                    id
+                );
+            }
+            let page = read_page(path, &id, is_yaml, parser, code, &relative_path)?;
             validate_page(&page).with_context(|| format!("invalid page {}", path.display()))?;
 
             if code == config.site.default_language
@@ -271,7 +373,18 @@ fn content_files(content_root: &Path, expected: &BTreeSet<&str>) -> Result<Vec<P
 }
 
 /// Derive translation identity from the source path, independently of localized slugs.
-fn page_id(path: &Path) -> Result<String> {
+fn page_id(path: &Path, extensions: &BTreeSet<String>) -> Result<(String, bool)> {
+    let extension = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .context("page file extension must be valid UTF-8")?;
+    let normalized = extension.to_ascii_lowercase();
+    let is_yaml = normalized == "yaml";
+    ensure!(
+        is_yaml || extensions.contains(&normalized),
+        "unsupported page extension .{extension}; use .yaml or a declared parser extension"
+    );
+
     let mut id = String::new();
     for component in path.components() {
         let segment = component
@@ -283,18 +396,38 @@ fn page_id(path: &Path) -> Result<String> {
         }
         id.push_str(segment);
     }
-    ensure!(
-        path.extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("yaml")),
-        "page files must have the .yaml extension"
-    );
-    id.truncate(id.len() - ".yaml".len());
+    id.truncate(id.len() - extension.len() - 1);
     portable_path(&id).context("page ID must be a portable relative path")?;
-    Ok(id)
+    Ok((id, is_yaml))
+}
+
+fn read_page(
+    path: &Path,
+    id: &str,
+    is_yaml: bool,
+    parser: Option<&dyn PageParser>,
+    language: &str,
+    relative_path: &str,
+) -> Result<Page> {
+    let source = if is_yaml {
+        read_yaml_page(path)?
+    } else {
+        let parser = parser.expect("validated custom extensions require a registered parser");
+        let text = read_text(path)?;
+        parser
+            .parse(PageInput {
+                relative_path,
+                language,
+                id,
+                text: &text,
+            })
+            .with_context(|| format!("cannot parse page {}", path.display()))?
+    };
+    Ok(resolve_page(source, id))
 }
 
 /// Deserialize authored metadata separately so only an omitted slug uses the filename.
-fn read_page(path: &Path, id: &str) -> Result<Page> {
+fn read_yaml_page(path: &Path) -> Result<ParsedPage> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct PageSource {
@@ -317,7 +450,17 @@ fn read_page(path: &Path, id: &str) -> Result<Page> {
     }
 
     let source: PageSource = read_yaml(path)?;
-    Ok(Page {
+    Ok(ParsedPage {
+        title: source.title,
+        description: source.description,
+        template: source.template,
+        slug: source.slug,
+        data: source.data,
+    })
+}
+
+fn resolve_page(source: ParsedPage, id: &str) -> Page {
+    Page {
         title: source.title,
         description: source.description,
         template: source.template,
@@ -328,7 +471,7 @@ fn read_page(path: &Path, id: &str) -> Result<Page> {
                 .to_owned()
         }),
         data: source.data,
-    })
+    }
 }
 
 fn validate_page(page: &Page) -> Result<()> {

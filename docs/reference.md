@@ -405,3 +405,42 @@ One changed asset changes the whole asset-tree URL. ReGen also writes `sitemap.x
 JS preserves legal comments, including trailing notices; review the [grammar and compression risks](#javascript-options) before enabling it. Compute CSP hashes from final output.
 
 See [architecture](architecture.md#output-ownership-and-interruption-recovery) for reproducibility, manifest fields, transactional output and interruption recovery. Hooks sit outside the deterministic core's guarantees.
+
+## Additional page formats (Rust API)
+
+ReGen 1.2 adds `build_with_parser(root, &BuildOptions, &dyn PageParser)`.
+Implement `extensions()` with unique ASCII suffixes such as `["md"]`, without
+periods or separators. Matching is case-insensitive; `yaml` remains reserved.
+The parser receives bounded UTF-8 `PageInput` with the portable content-relative
+path, language, extensionless page ID and text. Return `ParsedPage` containing
+title, description, a relative HTML template, optional slug and JSON data.
+
+Parser output uses the existing metadata, translation-pair, route-collision and
+transactional installation checks. Duplicate extensionless IDs across YAML and
+custom formats fail even when their slugs differ. `slug: None` uses the basename;
+an empty string explicitly selects the locale homepage. Stock YAML pages and
+`regen build` retain their built-in parser.
+
+A parser is trusted Rust code supplied by the application, not a sandbox or
+runtime plugin. Its own effects cannot be rolled back. ReGen validates returned
+metadata and preserves the previous output when parsing or preparation fails.
+
+## Standalone document rendering (Rust API)
+
+`render_document(template, &serde_json::Value)` renders an inline Tera template
+from a JSON object, without loading templates from disk or executing build hooks.
+It returns HTML text; the caller owns its destination and overwrite policy.
+
+```rust
+let html = regen::render_document(
+    "<p>{{ message }}</p>",
+    &serde_json::json!({"message": "<review>"}),
+)?;
+assert_eq!(html, "<p>&lt;review&gt;</p>");
+# Ok::<(), anyhow::Error>(())
+```
+
+Interpolation is HTML-escaped by default. Use `|safe` only for trusted,
+prevalidated markup; it deliberately bypasses escaping. Non-object data, invalid
+templates and missing template values return errors. Rendering validates neither
+the truth of the supplied text nor its suitability for publication.
