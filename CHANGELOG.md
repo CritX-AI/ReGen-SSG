@@ -12,6 +12,7 @@
 - Make Linux filesystem-fault injection portable across legacy and `*at` syscalls, and target final asset promotion separately from the intermediate cache move; retain mandatory injection and output-preservation checks.
 - Make every CI verification run retain complete native, container and documentation artifacts without automatic release or deployment; Pages publication remains a separate explicit action.
 - Describe current APIs without release-introduction wording, align architecture and diagrams with parser/document extension boundaries, and prioritize reproducibility, extensibility and reliability before translation features.
+- Keep whole-process diagram labels within their boxes, link the LedAlert field manual's documentation source from the showcase, and use the current CritX domain.
 
 ## 1.1.1
 

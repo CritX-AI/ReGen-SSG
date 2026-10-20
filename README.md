@@ -46,7 +46,7 @@ Rather skip the compiler? Use [cargo-binstall](docs/releasing.md#cargo-binstall)
 
 ReGen already builds real sites:
 
-- **[LedAlert Field Manual](https://alert.critx.ai/)** — Documentation for LedAlert, another CritX project for spatial desktop notifications using WLED
+- **[LedAlert Field Manual](https://alert.critx.ai/)** — Documentation for LedAlert, another CritX project for spatial desktop notifications using WLED. [Documentation source](https://github.com/CritX-ai/LedAlert/tree/main/docs).
 - **[jan.toennemann.net](https://jan.toennemann.net/)** — a bilingual portfolio of values, photography, music and research.
 - **[ReGen's documentation](https://regen.critx.ai/)** — built by the tool it explains. [See the source](examples/build_docs.rs).
 - **[CritX Workflow Suite — Hephaestus](https://critx.ai/workflow/)** — a custom Rust [`PageParser`](docs/reference.md#additional-page-formats-rust-api) turns Markdown documentation into ReGen pages with source-linked protocol and artifact exploration. [Source repository](https://github.com/CritX-ai/critx-workflow).
