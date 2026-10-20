@@ -305,6 +305,40 @@ def authorize(candidate, operation, requested_run):
     return repo
 
 
+def authorize_pages(candidate, requested_run):
+    """Authorize and identify the exact retained Pages artifact from a candidate run."""
+    repo = authorize(candidate, "authorize", requested_run)
+    pages = github(f"repos/{repo}/actions/runs/{requested_run}/artifacts?per_page=100", paginate=True)
+    if not isinstance(pages, list):
+        raise RuntimeError("malformed Pages artifact listing; release state is unknown")
+    artifacts = []
+    for page in pages:
+        if not isinstance(page, dict) or not isinstance(page.get("artifacts"), list):
+            raise RuntimeError("malformed Pages artifact listing; release state is unknown")
+        artifacts.extend(page["artifacts"])
+    if any(not isinstance(artifact, dict) for artifact in artifacts):
+        raise RuntimeError("malformed Pages artifact listing; release state is unknown")
+    matches = [artifact for artifact in artifacts if artifact.get("name") == "github-pages"]
+    if len(matches) != 1:
+        raise RuntimeError("candidate run must contain exactly one github-pages artifact")
+    artifact = matches[0]
+    if (type(artifact.get("id")) is not int or artifact["id"] <= 0
+            or type(artifact.get("size_in_bytes")) is not int or artifact["size_in_bytes"] <= 0):
+        raise RuntimeError("github-pages artifact has an invalid positive integer id or size")
+    if artifact.get("expired") is not False:
+        raise RuntimeError("github-pages artifact is expired or has an unknown expiry state")
+    digest = artifact.get("digest")
+    if not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+        raise RuntimeError("github-pages artifact has no valid lowercase sha256 digest")
+    workflow_run = artifact.get("workflow_run")
+    if not isinstance(workflow_run, dict) or type(workflow_run.get("id")) is not int \
+            or workflow_run["id"] != int(requested_run) or workflow_run.get("head_sha") != candidate["commit"]:
+        raise RuntimeError("github-pages artifact is not bound to the requested candidate run and SHA")
+    if "head_branch" in workflow_run and workflow_run["head_branch"] != "main":
+        raise RuntimeError("github-pages artifact is not bound to the main ref")
+    return artifact["id"], digest
+
+
 def require_tag(ref, candidate):
     if not ref or ref.get("object", {}).get("type") != "commit" or ref["object"].get("sha") != candidate["commit"]:
         raise RuntimeError("release tag is absent, annotated, or does not point to the tested candidate SHA")
@@ -370,6 +404,8 @@ def cargo_publish(candidate, dry_run):
 
 
 def remote_operation(directory, candidate, operation, requested_run):
+    if operation == "authorize-pages":
+        return authorize_pages(candidate, requested_run)
     if operation not in {"authorize", "draft", "publish-crate", "publish-github"}:
         raise RuntimeError("unsupported release operation; containers require scripts/container.py publish")
     repo = authorize(candidate, operation, requested_run)
@@ -425,7 +461,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", required=True, type=Path)
     parser.add_argument("--commit", help="Require the checkout and candidate to match this full tested Git SHA")
-    parser.add_argument("--operation", choices=("prepare", "verify", "check-publish", "authorize", "draft", "publish-crate", "publish-github"), default="prepare")
+    parser.add_argument("--operation", choices=("prepare", "verify", "check-publish", "authorize", "authorize-pages", "draft", "publish-crate", "publish-github"), default="prepare")
     parser.add_argument("--candidate-run", help="Exact successful original build.yml workflow run ID")
     args = parser.parse_args()
     current = version()
@@ -439,7 +475,15 @@ def main():
     if args.operation == "check-publish":
         cargo_publish(candidate, dry_run=True)
         return
-    remote_operation(directory, candidate, args.operation, args.candidate_run)
+    result = remote_operation(directory, candidate, args.operation, args.candidate_run)
+    if args.operation == "authorize-pages":
+        artifact_id, digest = result
+        print(f"Authorized github-pages artifact {artifact_id} with digest {digest}; no remote writes")
+        output = os.environ.get("GITHUB_OUTPUT")
+        if output:
+            with open(output, "a", encoding="utf-8") as stream:
+                stream.write(f"pages_artifact_id={artifact_id}\n")
+                stream.write(f"pages_artifact_digest={digest}\n")
 
 
 if __name__ == "__main__":

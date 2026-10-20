@@ -172,7 +172,10 @@ def main():
         subprocess.run(smoke, cwd=extracted, check=True)
         print(f"Packaged-source installation and executable smoke passed: {identity}")
         if args.publish_dry_run:
-            publish = [*cargo, "publish", "--registry", "crates-io", "--locked", "--dry-run", "--target-dir", str(work / "publish-target")]
+            # The exact archive was compiled, installed and smoke-tested above.
+            # Skip a second compilation; retain Cargo's registry/package checks
+            # and reject any dry-run archive that differs from the tested bytes.
+            publish = [*cargo, "publish", "--registry", "crates-io", "--locked", "--dry-run", "--no-verify", "--target-dir", str(work / "publish-target")]
             if args.allow_dirty:
                 publish.append("--allow-dirty")
             subprocess.run(publish, cwd=ROOT, check=True)

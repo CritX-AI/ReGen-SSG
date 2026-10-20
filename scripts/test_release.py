@@ -103,6 +103,60 @@ class ReleaseSafety(unittest.TestCase):
             self.fail("unexpected remote write")
         return copy.deepcopy(self.remote[endpoint])
 
+    def pages_artifact(self, **changes):
+        artifact = {
+            "id": 42,
+            "name": "github-pages",
+            "size_in_bytes": 17,
+            "expired": False,
+            "digest": "sha256:" + "a" * 64,
+            "workflow_run": {"id": 10, "head_sha": self.candidate["commit"], "head_branch": "main"},
+        }
+        artifact.update(changes)
+        return artifact
+
+    def artifact_pages(self, *pages):
+        return [{"total_count": sum(len(page) for page in pages), "artifacts": page} for page in pages]
+
+
+    def test_pages_artifact_authorization_accepts_exact_original_without_writes(self):
+        endpoint = "repos/CritX-ai/ReGen/actions/runs/10/artifacts?per_page=100"
+        self.remote[endpoint] = self.artifact_pages([self.pages_artifact()])
+        with patch.object(release, "github", side_effect=self.api):
+            self.assertEqual(release.authorize_pages(self.candidate, "10"), (42, "sha256:" + "a" * 64))
+        self.process.assert_not_called()
+
+
+    def test_pages_artifact_selection_rejects_missing_duplicates_and_malformed_identity(self):
+        endpoint = "repos/CritX-ai/ReGen/actions/runs/10/artifacts?per_page=100"
+        valid = self.pages_artifact()
+        cases = [
+            ("missing", self.artifact_pages([])),
+            ("duplicate across pages", self.artifact_pages([valid], [copy.deepcopy(valid)])),
+            ("expired", self.artifact_pages([self.pages_artifact(expired=True)])),
+            ("wrong run", self.artifact_pages([self.pages_artifact(workflow_run={"id": 11, "head_sha": self.candidate["commit"]})])),
+            ("wrong ref", self.artifact_pages([self.pages_artifact(workflow_run={"id": 10, "head_sha": self.candidate["commit"], "head_branch": "review"})])),
+            ("wrong SHA", self.artifact_pages([self.pages_artifact(workflow_run={"id": 10, "head_sha": "c" * 40})])),
+            ("malformed ID", self.artifact_pages([self.pages_artifact(id="42")])),
+            ("malformed size", self.artifact_pages([self.pages_artifact(size_in_bytes=0)])),
+            ("malformed digest", self.artifact_pages([self.pages_artifact(digest="sha256:" + "A" * 64)])),
+        ]
+        for name, pages in cases:
+            with self.subTest(case=name):
+                self.remote[endpoint] = pages
+                with patch.object(release, "github", side_effect=self.api):
+                    with self.assertRaises(RuntimeError):
+                        release.authorize_pages(self.candidate, "10")
+        self.process.assert_not_called()
+
+    def test_pages_authorization_rejects_review_branch_and_push_before_api_access(self):
+        for changed in ({"GITHUB_REF": "refs/heads/review"}, {"GITHUB_EVENT_NAME": "push"}):
+            with self.subTest(environment=changed), patch.dict(os.environ, changed), \
+                    patch.object(release, "github", side_effect=AssertionError("unexpected remote access")):
+                with self.assertRaises(RuntimeError):
+                    release.remote_operation(Path("unused"), self.candidate, "authorize-pages", "10")
+        self.process.assert_not_called()
+
     def test_local_or_unknown_operations_cannot_authorize_remote_access(self):
         for operation in ("prepare", "verify", "check-publish", "publish"):
             with self.subTest(operation=operation), patch.object(release, "github", side_effect=AssertionError("unexpected remote access")):

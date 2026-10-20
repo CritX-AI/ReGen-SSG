@@ -15,6 +15,7 @@ The repository regression below is separate. It exercises the actual documentati
 The suite builds small, real sites in isolated temporary directories. It checks:
 
 - **Inputs:** configuration, localized YAML, page identity, URL rules and ambiguous or unsafe paths.
+- **Parser extensions:** mixed YAML/custom pages, localized custom slugs, escaped values, extension declarations, returned metadata, translation completeness and preservation of the installed site after parser or validation failures.
 - **Output:** translated routes, template context, asset bytes, metadata and deterministic ordering.
 - **Transitions:** rebuilds, deleted pages, ownership checks, preparation failures and interrupted replacement.
 - **CLI:** the real executable, exit status, diagnostics and generated files.
@@ -56,6 +57,10 @@ HTML links pin the version used by ReGen; other test and issue links follow upst
 
 CI checks six native targets, Cargo installation, archive contents, dependency notices and independent documentation builds. Example downloads must match the same source package and appear in the release checksums. See [Distribution](releasing.md).
 
+Every CI verification run performs the complete native, feature, packaging, documentation and coverage checks, then retains the verified release, container and Pages-build artifacts. Main pushes and manually dispatched review branches use this verification graph; it has no automatic release or deployment effects. Documentation publication is a separate, explicitly dispatched action.
+
+The Cargo check compiles and installs the extracted source archive, then smoke-tests that installed executable. Its publication dry-run skips a second compilation only after those checks succeed, and requires the dry-run archive to be byte-identical to the installed source. Registry/package checks remain enabled. The separately authorized release workflow still performs its own credential-free compiling dry-run before any upload.
+
 Linux container checks inspect the complete archived payload and exercise site generation, replacement and deterministic output without network access and with a read-only root. The site is a writable mount. These checks do not establish registry availability, anonymous pull access or compatibility with every host runtime.
 
 ## Coverage
@@ -68,10 +73,14 @@ Coverage includes production `src/` code and the CLI, excluding tests, the docum
 
 The reports use cargo-llvm-cov's [multi-run measurement](https://github.com/taiki-e/cargo-llvm-cov/blob/v0.9.1/README.md#merge-coverages-generated-under-different-test-conditions). JSON, annotated source and the badge share that measurement. Line and source-region coverage is not branch coverage; review the cases as well as the percentage.
 
+A complete merged source-region result is not a claim that LLVM's aggregate region or every generic instantiation counter is complete. The raw reports and warnings remain available rather than being filtered to improve the percentage. Full branch or condition coverage would require a separately defined and measured gate; mutation and adversarial input tests are useful additional checks, not substitutes for behavioral assertions.
+
 The **Rust coverage** badge shows production-line coverage from the most recently deployed, verified `main` run. CI writes `coverage.json` with the measured count, source commit and run URL; [Shields.io](https://shields.io/) renders it. Incomplete coverage never rounds up to 100%. Failed or pending runs leave the previous badge in place, and caches can delay updates.
 
 ## Boundaries
 
 Coverage is measured on Linux. Windows and macOS have their own native build and test jobs. Failure tests exercise unreadable files, failed writes and interrupted renames; they do not simulate every disk, operating-system or power-loss failure.
+
+Linux fault-injection scenarios select both legacy and `*at` syscall families. A successful baseline trace identifies final asset promotion separately from the intermediate cache move, accounting for the tracer's syscall-specific path filtering. Every scenario must show an injected kernel error, the expected failed CLI result and byte-identical preserved site inputs/output; an injection that never fires fails the test.
 
 Keep site-specific browser and hosting checks alongside the Rust suite.

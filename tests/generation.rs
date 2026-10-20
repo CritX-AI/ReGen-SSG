@@ -1662,64 +1662,128 @@ fn unique_content_maps_keep_distinct_records_in_authored_order() {
 #[test]
 #[ignore = "requires strace; the Linux coverage job runs this explicitly"]
 fn kernel_io_failures_cannot_publish_partial_output() {
+    enum FaultPath {
+        Relative(&'static str),
+        FinalAssetPromotion,
+    }
+    use FaultPath::{FinalAssetPromotion, Relative};
+
     // Real filesystem failures must unwind through the complete CLI, preserving
     // the installed site and source while discarding only this build's stage.
     // Injection is scoped to one child's exact path, never global syscall ordinals.
+    // Select complete syscall families: libc uses the *at variants on architectures
+    // without the legacy calls. The trace must still prove that injection occurred.
     // The second asset statx inspects its open descriptor. The first assets mkdir
     // creates the namespace; the fourth recreates it after two parent checks.
-    // Exercise both renames: assets into the cache, then cache into the hashed tree.
+    // Observe the final cache move before selecting its path-scoped occurrence:
+    // strace filters legacy rename and *at path arguments differently.
     // Explicitly process CSS when available so its failed write cannot publish a
     // partial optimized asset; the featureless run covers the unchanged-copy path.
     for (relative, fault) in [
-        (".regen-stage", "statx:error=EIO:when=1"),
-        (".regen-previous", "statx:error=EIO:when=1"),
-        ("assets/mark.svg", "statx:error=EIO:when=1"),
-        ("assets/mark.svg", "statx:error=EIO:when=2"),
-        ("assets/mark.svg", "openat:error=EIO"),
-        ("assets/mark.svg", "read:error=EIO"),
-        (".regen-stage/assets/mark.svg", "openat:error=ENOSPC"),
-        (".regen-stage/assets/site.css", "write:error=ENOSPC"),
-        (".regen-stage/index.html", "write:error=ENOSPC"),
-        (".regen-stage/assets", "mkdir:error=ENOSPC:when=1"),
-        (".regen-stage/assets", "rename:error=EIO"),
-        (".regen-stage/assets", "mkdir:error=ENOSPC:when=4"),
-        (".regen-stage/asset-cache", "rename:error=EIO"),
+        (Relative(".regen-stage"), "statx:error=EIO:when=1"),
+        (Relative(".regen-previous"), "statx:error=EIO:when=1"),
+        (Relative("assets/mark.svg"), "statx:error=EIO:when=1"),
+        (Relative("assets/mark.svg"), "statx:error=EIO:when=2"),
+        (Relative("assets/mark.svg"), "openat:error=EIO"),
+        (Relative("assets/mark.svg"), "read:error=EIO"),
+        (
+            Relative(".regen-stage/assets/mark.svg"),
+            "openat:error=ENOSPC",
+        ),
+        (
+            Relative(".regen-stage/assets/site.css"),
+            "write:error=ENOSPC",
+        ),
+        (Relative(".regen-stage/index.html"), "write:error=ENOSPC"),
+        (
+            Relative(".regen-stage/assets"),
+            "mkdir,mkdirat:error=ENOSPC:when=1",
+        ),
+        (
+            Relative(".regen-stage/assets"),
+            "rename,renameat,renameat2:error=EIO",
+        ),
+        (
+            Relative(".regen-stage/assets"),
+            "mkdir,mkdirat:error=ENOSPC:when=4",
+        ),
+        (FinalAssetPromotion, "rename,renameat,renameat2:error=EIO"),
     ] {
         let site = fixture();
         regen::build(site.path()).unwrap();
         let before = snapshot(site.path());
+        let (target, final_promotion) = match relative {
+            Relative(path) => (site.path().join(path), false),
+            FinalAssetPromotion => (site.path().join(".regen-stage/asset-cache"), true),
+        };
         let logs = tempdir();
         let trace = logs.path().join("kernel.trace");
-        let result = Command::new("strace")
-            .args(["-qq", "-o"])
-            .arg(&trace)
-            .arg("-P")
-            .arg(site.path().join(relative))
-            .arg("-e")
-            .arg(format!("inject={fault}"))
-            .arg(env!("CARGO_BIN_EXE_regen"))
-            .args(["build", "--site"])
-            .arg(site.path())
-            .args([
-                "--minify-css",
-                if cfg!(feature = "minify-css") {
-                    "true"
-                } else {
-                    "false"
-                },
-            ])
-            .output()
-            .expect("install strace to run the Linux kernel-fault scenarios");
+        let run = |selection: &str| {
+            Command::new("strace")
+                .args(["-qq", "-o"])
+                .arg(&trace)
+                .arg("-P")
+                .arg(&target)
+                .arg("-e")
+                .arg(selection)
+                .arg(env!("CARGO_BIN_EXE_regen"))
+                .args(["build", "--site"])
+                .arg(site.path())
+                .args([
+                    "--minify-css",
+                    if cfg!(feature = "minify-css") {
+                        "true"
+                    } else {
+                        "false"
+                    },
+                ])
+                .output()
+                .expect("install strace to run the Linux kernel-fault scenarios")
+        };
+        let selected_fault;
+        let fault = if final_promotion {
+            let (family, error) = fault.split_once(':').unwrap();
+            let baseline = run(&format!("trace={family}"));
+            assert!(baseline.status.success(), "{baseline:?}");
+            assert_eq!(before, snapshot(site.path()));
+            let observed = fs::read_to_string(&trace).unwrap();
+            let last = observed
+                .lines()
+                .rev()
+                .find(|line| {
+                    family.split(',').any(|name| {
+                        line.strip_prefix(name)
+                            .is_some_and(|rest| rest.starts_with('('))
+                    })
+                })
+                .expect("successful baseline must promote its staged asset cache");
+            assert!(last.contains(".regen-stage/asset-cache"), "{last}");
+            assert!(last.contains(".regen-stage/assets/"), "{last}");
+            assert!(last.ends_with(" = 0"), "{last}");
+            let (syscall, _) = last.split_once('(').unwrap();
+            let occurrence = observed
+                .lines()
+                .filter(|line| {
+                    line.strip_prefix(syscall)
+                        .is_some_and(|rest| rest.starts_with('('))
+                })
+                .count();
+            selected_fault = format!("{syscall}:{error}:when={occurrence}");
+            selected_fault.as_str()
+        } else {
+            fault
+        };
+        let result = run(&format!("inject={fault}"));
         assert!(
-            fs::read_to_string(trace).unwrap().contains("(INJECTED)"),
-            "fault was not exercised for {relative}: {fault}: {result:?}"
+            fs::read_to_string(&trace).unwrap().contains("(INJECTED)"),
+            "fault was not exercised for {target:?}: {fault}: {result:?}"
         );
         assert_eq!(
             result.status.code(),
             Some(1),
-            "{relative}: {fault}: {result:?}"
+            "{target:?}: {fault}: {result:?}"
         );
-        assert_eq!(before, snapshot(site.path()), "{relative}: {fault}");
+        assert_eq!(before, snapshot(site.path()), "{target:?}: {fault}");
         assert!(!site.path().join(".regen-stage").exists());
         assert!(!site.path().join(".regen-previous").exists());
     }
@@ -2253,11 +2317,17 @@ impl regen::PageParser for NoteParser {
 
     fn parse(&self, input: regen::PageInput<'_>) -> anyhow::Result<regen::ParsedPage> {
         anyhow::ensure!(!input.text.is_empty(), "empty note");
+        let (title, slug) = input
+            .text
+            .split_once('\n')
+            .map_or((input.text, None), |(title, slug)| {
+                (title, Some(slug.to_owned()))
+            });
         Ok(regen::ParsedPage {
-            title: input.text.to_owned(),
+            title: title.to_owned(),
             description: input.language.to_owned(),
             template: self.template.to_owned(),
-            slug: None,
+            slug,
             data: BTreeMap::from([("source".to_owned(), serde_json::json!(input.relative_path))]),
         })
     }
@@ -2294,6 +2364,18 @@ fn custom_pages_share_routes_escaping_and_transactional_rejection() {
     assert_eq!(snapshot(&root.join("dist")), previous);
     assert_rejected_without_replacement(root, &previous);
     for invalid in [
+        NoteParser {
+            extensions: &[""],
+            template: "note.html",
+        },
+        NoteParser {
+            extensions: &["note/child"],
+            template: "note.html",
+        },
+        NoteParser {
+            extensions: &["CON"],
+            template: "note.html",
+        },
         NoteParser {
             extensions: &["yaml"],
             template: "note.html",
@@ -2333,6 +2415,52 @@ fn custom_pages_share_routes_escaping_and_transactional_rejection() {
         yaml.replace("slug: \"\"", "slug: different"),
     )
     .unwrap();
+    assert!(regen::build_with_parser(root, &regen::BuildOptions::default(), &parser).is_err());
+    assert_eq!(snapshot(&root.join("dist")), previous);
+    assert!(!root.join(".regen-stage").exists());
+}
+
+#[test]
+fn custom_page_metadata_and_translations_preserve_installed_output_on_failure() {
+    let site = fixture();
+    let root = site.path();
+    let parser = NoteParser {
+        extensions: &["note"],
+        template: "note.html",
+    };
+    fs::write(
+        root.join("templates/note.html"),
+        "<h1>{{ page.title }}</h1><p>{{ page.slug }}</p>",
+    )
+    .unwrap();
+    for (language, source) in [("en", "Note\ncustom"), ("de", "Hinweis\neigen")] {
+        let pages = root.join("content").join(language).join("pages");
+        fs::remove_file(pages.join("about.yaml")).unwrap();
+        fs::write(pages.join("about.note"), source).unwrap();
+    }
+    regen::build_with_parser(root, &regen::BuildOptions::default(), &parser).unwrap();
+    for (route, expected) in [
+        ("custom", "<h1>Note</h1><p>custom</p>"),
+        ("de/eigen", "<h1>Hinweis</h1><p>eigen</p>"),
+    ] {
+        assert_eq!(
+            fs::read_to_string(root.join("dist").join(route).join("index.html")).unwrap(),
+            expected
+        );
+    }
+    let previous = snapshot(&root.join("dist"));
+    let note = root.join("content/en/pages/about.note");
+    for invalid in ["Note\n../escape", "Note\n", "Note\nassets/conflict"] {
+        fs::write(&note, invalid).unwrap();
+        assert!(
+            regen::build_with_parser(root, &regen::BuildOptions::default(), &parser).is_err(),
+            "accepted invalid custom page {invalid:?}"
+        );
+        assert_eq!(snapshot(&root.join("dist")), previous);
+        assert!(!root.join(".regen-stage").exists());
+    }
+    fs::write(&note, "Note\ncustom").unwrap();
+    fs::remove_file(root.join("content/de/pages/about.note")).unwrap();
     assert!(regen::build_with_parser(root, &regen::BuildOptions::default(), &parser).is_err());
     assert_eq!(snapshot(&root.join("dist")), previous);
     assert!(!root.join(".regen-stage").exists());

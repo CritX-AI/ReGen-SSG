@@ -12,6 +12,7 @@ on:
           - publish-crate
           - publish-github
           - publish-container
+          - publish-pages
       candidate_run:
         description: Successful first-attempt build.yml run ID at the final release commit
         required: true
@@ -166,3 +167,94 @@ jobs:
       - name: Remove isolated registry credentials
         if: always()
         run: DOCKER_CONFIG="$RUNNER_TEMP/regen-ghcr-auth" docker logout ghcr.io
+
+  publish-pages:
+    name: Publish reviewed documentation to Pages
+    if: github.ref == 'refs/heads/main' && inputs.operation == 'publish-pages'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      GH_REPO: ${{ github.repository }}
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+    steps:
+      - name: Bind the candidate to this release workflow before executing checkout code
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          candidate = os.environ["CANDIDATE_SHA"]
+          if (not re.fullmatch(r"[0-9a-f]{40}", candidate)
+                  or candidate != os.environ["GITHUB_SHA"]
+                  or candidate != os.environ["GITHUB_WORKFLOW_SHA"]):
+              raise SystemExit("candidate_sha must equal the dispatch and release workflow SHA; no candidate code executed")
+          PY
+      - name: Check out the exact tested release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download the retained complete candidate from this commit's build
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release-bundle
+          path: release-artifacts
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+      - name: Authorize the original Pages artifact without deployment
+        id: pages-source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release.py --directory release-artifacts --commit "$CANDIDATE_SHA" --operation authorize-pages --candidate-run "$CANDIDATE_RUN"
+      - name: Download the exact original Pages artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          artifact-ids: ${{ steps.pages-source.outputs.pages_artifact_id }}
+          path: pages-artifact
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Re-upload only the original Pages tarball
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: github-pages
+          path: pages-artifact/artifact.tar
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Recheck authorization for the original Pages artifact
+        id: pages-source-recheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release.py --directory release-artifacts --commit "$CANDIDATE_SHA" --operation authorize-pages --candidate-run "$CANDIDATE_RUN"
+      - name: Require the Pages artifact selection to remain unchanged
+        env:
+          FIRST_ID: ${{ steps.pages-source.outputs.pages_artifact_id }}
+          FIRST_DIGEST: ${{ steps.pages-source.outputs.pages_artifact_digest }}
+          SECOND_ID: ${{ steps.pages-source-recheck.outputs.pages_artifact_id }}
+          SECOND_DIGEST: ${{ steps.pages-source-recheck.outputs.pages_artifact_digest }}
+        run: |
+          if [ -z "$FIRST_ID" ] || [ -z "$FIRST_DIGEST" ] || [ -z "$SECOND_ID" ] || [ -z "$SECOND_DIGEST" ]; then
+            printf '%s\n' 'Pages authorization did not return a complete artifact identity.' >&2
+            exit 1
+          fi
+          if [ "$FIRST_ID" != "$SECOND_ID" ] || [ "$FIRST_DIGEST" != "$SECOND_DIGEST" ]; then
+            printf '%s\n' 'The authorized Pages artifact changed before deployment; refusing to deploy.' >&2
+            exit 1
+          fi
+      - name: Deploy the original verified Pages artifact
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages

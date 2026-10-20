@@ -6,6 +6,11 @@
 - Add `render_document` for offline inline Tera templates with HTML-escaped JSON values and explicit trusted `safe` fragments.
 - Preserve native template error causes and retain the previous output when custom input is invalid, undecodable or rejected by its parser.
 - Keep the stock YAML CLI and default feature selection unchanged.
+- Showcase the workflow suite and CERT documentation as consumers of ReGen's parser extension API, with links to their sites and source repositories.
+- Extend parser regressions for invalid declarations, localized custom slugs, returned metadata and missing translations without replacing the installed site.
+- Avoid compiling packaged source twice in the local Cargo preflight: install and smoke the archive once, then require a byte-identical publication dry-run archive.
+- Make Linux filesystem-fault injection portable across legacy and `*at` syscalls, and target final asset promotion separately from the intermediate cache move; retain mandatory injection and output-preservation checks.
+- Make every CI verification run retain complete native, container and documentation artifacts without automatic release or deployment; Pages publication remains a separate explicit action.
 
 ## 1.1.1
 
