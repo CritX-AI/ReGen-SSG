@@ -14,13 +14,13 @@ The repository regression below is separate. It exercises the actual documentati
 
 The suite builds small, real sites in isolated temporary directories. It checks:
 
+- **Deterministic output:** repeated builds are compared byte for byte, including asset bytes, metadata and ordering.
+- **Transactional failure:** preparation, parser and validation failures preserve the installed site; interrupted replacement leaves recovery files available.
+- **Parser extensions:** mixed YAML/custom pages, localized custom slugs, escaped values, extension declarations and returned metadata.
 - **Inputs:** configuration, localized YAML, page identity, URL rules and ambiguous or unsafe paths.
-- **Parser extensions:** mixed YAML/custom pages, localized custom slugs, escaped values, extension declarations, returned metadata, translation completeness and preservation of the installed site after parser or validation failures.
-- **Output:** translated routes, template context, asset bytes, metadata and deterministic ordering.
-- **Transitions:** rebuilds, deleted pages, ownership checks, preparation failures and interrupted replacement.
+- **Transitions:** rebuilds, deleted pages and ownership checks.
 - **CLI:** the real executable, exit status, diagnostics and generated files.
-
-Repeated builds are compared byte for byte. Failure cases check that the previous site remains intact or that recovery files are available after an interrupted replacement.
+- **Translations:** translation completeness, translated routes and template context.
 
 ### Optional minifier features
 

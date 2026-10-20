@@ -14,13 +14,15 @@ Your templates, your content, your design. The bundled example gets the files in
 
 ## Features
 
-- **Translations that travel together** — write each language's content separately, then connect translations by page ID. ReGen builds [localized routes, navigation and language links](docs/guide.md#localized-yaml), catching missing pages before they reach readers.
-- **Your markup, your design** — build pages from [reusable Tera templates](docs/guide.md#tera-templates), localized YAML and your own assets. Keep shared layouts in one place and give each page the data it needs.
-- **Bring your own page format** — Rust applications can supply a typed [`PageParser`](docs/reference.md#additional-page-formats-rust-api); the stock YAML CLI remains unchanged.
+- **Reproducible by construction** — [Stable ordering and final-byte hashes](docs/architecture.md#reproducible-site-output) make the core build repeatable; trusted hooks and custom parsers have separate effect boundaries.
+- **Your markup, your design** — Build pages from [reusable Tera templates](docs/guide.md#tera-templates), localized YAML and your own assets. Keep shared layouts in one place and give each page the data it needs.
+- **Bring your own page format** — Rust applications can supply a typed [`PageParser`](docs/reference.md#additional-page-formats-rust-api); the CLI uses built-in YAML parsing.
 - **Compose offline documents** — [`render_document`](docs/reference.md#standalone-document-rendering-rust-api) renders an inline Tera template with HTML-escaped JSON values.
-- **Build, review, repeat** — [profiles](docs/reference.md#profiles-and-precedence) keep development and release settings together. Preview the final settings in [separate review output](docs/reference.md#review-the-final-profile); content-hashed asset URLs handle changed files.
-- **Minify with a second opinion** — tune the [native minifiers](docs/reference.md#minifier-controls), then compare their output with [Rust regression checks](docs/reference.md#regression-checks). Risky processing enables checks by default; choose enforced checks, warnings or an explicit opt-out.
-- **Automate the chores** — opt-in [build hooks](docs/reference.md#trusted-build-hooks) run trusted commands before generation and after success or failure. Prepare inputs, run your own checks or connect the build to CI.
+- **Prepare, check, then install** — ReGen stages output beside the existing site, runs selected [regression checks](docs/reference.md#regression-checks) before replacement, and preserves the previous site when preparation fails.
+- **Build, review, repeat** — [Profiles](docs/reference.md#profiles-and-precedence) keep development and release settings together. Preview the final settings in [separate review output](docs/reference.md#review-the-final-profile); content-hashed asset URLs handle changed files.
+- **Minify with a second opinion** — Tune the [native minifiers](docs/reference.md#minifier-controls), then compare their output with [Rust regression checks](docs/reference.md#regression-checks). Risky processing enables checks by default; choose enforced checks, warnings or an explicit opt-out.
+- **Automate the chores** — Opt-in [build hooks](docs/reference.md#trusted-build-hooks) run trusted commands before generation and after success or failure. Prepare inputs, run your own checks or connect the build to CI.
+- **Translations that travel together** — Write each language's content separately, then connect translations by page ID. ReGen builds [localized routes, navigation and language links](docs/guide.md#localized-yaml), catching missing pages before they reach readers.
 
 ## Quickstart
 
@@ -52,11 +54,12 @@ ReGen already builds real sites:
 
 ## Architecture overview
 
-Three opinions keep the build predictable:
+These properties keep the build predictable:
 
+- **Same inputs, same core output.** The stock YAML pipeline produces the same paths and bytes from the same inputs, executable and effective settings. Hook and custom-parser effects sit outside that guarantee.
+- **Explicit extension points.** Tera templates own page markup; Rust callers can supply a [`PageParser`](docs/reference.md#additional-page-formats-rust-api) for additional page formats or use [`render_document`](docs/reference.md#standalone-document-rendering-rust-api) for standalone inline documents.
+- **Prepare, check, then replace.** ReGen stages output beside the previous site and runs selected [regression checks](docs/reference.md#regression-checks) before installation; a preparation failure leaves the previous site in place.
 - **Translations are explicit.** Matching page IDs connect languages even when their slugs differ. A missing translation stops the build instead of substituting another language.
-- **Same inputs, same output.** Source paths and bytes, the executable and selected settings determine the core build.
-- **Prepare first, replace second.** ReGen builds beside the previous site. A failure before installation leaves it in place.
 
 [Explore the architecture](docs/architecture.md) · [Deploy your site](docs/deployment.md)
 

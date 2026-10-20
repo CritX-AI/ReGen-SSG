@@ -4,16 +4,16 @@ Two views of the same generator: **software architecture** maps the package and 
 
 ## Crate composition
 
-The [`regen-ssg` Cargo package](../Cargo.toml) produces the `regen` binary and library. Rust callers use `build(&Path)` or `build_with_options(&Path, &BuildOptions)` and receive `BuildSummary`. Implementation modules stay private; the CLI and Rust callers share configuration.
+The [`regen-ssg` Cargo package](../Cargo.toml) produces the `regen` binary and library. Rust callers use `build(&Path)`, `build_with_options(&Path, &BuildOptions)`, or `build_with_parser(&Path, &BuildOptions, &dyn PageParser)` and receive `BuildSummary`. The standalone `render_document(&str, &serde_json::Value)` API returns HTML for caller-owned output. Implementation modules stay private; the CLI and Rust callers share configuration.
 
 <div class="crate-composition">
 
 | Module | Responsibility |
 | --- | --- |
 | <span id="cli-boundary"></span>[`main.rs`](../src/main.rs) | Parse CLI arguments and report results; call the same library API used by Rust applications. |
-| <span id="build-coordinator"></span>[`lib.rs`](../src/lib.rs) | Coordinate [Tera](https://keats.github.io/tera/) context, rendering, escaping, grouping, sitemap, manifest and combined errors. |
+| <span id="build-coordinator"></span>[`lib.rs`](../src/lib.rs) | Coordinate the shared Tera engine, context, rendering, escaping, grouping, sitemap, manifest and combined errors; expose the build APIs and standalone document rendering. |
 | <span id="input-model"></span>[`config.rs`](../src/config.rs) | Read strict TOML; validate languages, URLs, profiles and hooks; resolve inherited settings and available features. |
-| [`content.rs`](../src/content.rs) | Inspect locale layout, decode YAML, pair translation IDs and derive routes using configuration and the shared filesystem inventory. |
+| [`content.rs`](../src/content.rs) | Inspect locale layout, decode stock YAML, dispatch declared page extensions to `PageParser`, pair extensionless translation IDs and derive routes using configuration and the shared filesystem inventory. |
 | [`assets.rs`](../src/assets.rs) | Process standalone CSS/JavaScript, check native canonical output and hash final bytes. See [engine policy](#asset-pipeline). |
 | [`html.rs`](../src/html.rs) | Adapt the native HTML engine and compare parsed trees with `minify-html`. |
 | [`hooks.rs`](../src/hooks.rs) | Execute trusted commands only with the non-default `hooks` feature. See the [process boundary](#trusted-process-boundary). |
@@ -21,9 +21,9 @@ The [`regen-ssg` Cargo package](../Cargo.toml) produces the `regen` binary and l
 
 </div>
 
-Configuration, content, assets and the coordinator share filesystem helpers; [site replacement and recovery](#output-ownership-and-interruption-recovery) explain the transaction's limits.
+Configuration, content, assets and the coordinator share filesystem helpers; parser dispatch and standalone document rendering stay within the API boundaries described below. [Site replacement and recovery](#output-ownership-and-interruption-recovery) explain the transaction's limits.
 
-<span id="outside-the-runtime"></span>**Documentation and tests:** [`examples/build_docs.rs`](../examples/build_docs.rs) converts repository Markdown into ordinary site inputs and reads direct dependency/feature declarations from [`Cargo.toml`](../Cargo.toml) for this overview. [`tests/generation.rs`](../tests/generation.rs) covers builds and the CLI; [`tests/unit/`](../tests/unit) covers bytes, escaping and transactions within their owning modules. See [test scope](testing.md#minifier-confidence-and-upstream-evidence).
+<span id="outside-the-runtime"></span>**Documentation and tests:** [`examples/build_docs.rs`](../examples/build_docs.rs) preprocesses repository Markdown and links into temporary YAML/Tera inputs, then calls the production `build_with_options` API; it does not use `PageParser` or define a second production input format. It also reads direct dependency/feature declarations from [`Cargo.toml`](../Cargo.toml) for this overview. [`tests/generation.rs`](../tests/generation.rs) covers builds and the CLI; [`tests/unit/`](../tests/unit) covers bytes, escaping and transactions within their owning modules. See [test scope](testing.md#minifier-confidence-and-upstream-evidence).
 
 ## Asset pipeline
 
@@ -63,14 +63,16 @@ Inherited `REGEN_ERROR` and `REGEN_ERROR_TRUNCATED` are removed before every com
 
 ## Build sequence
 
-[`build_with_options`](../src/lib.rs) runs these steps in order:
+[`build`, `build_with_options`, and `build_with_parser`](../src/lib.rs) share these steps. `build` uses default options; `build_with_parser` adds declared-extension dispatch during step 3.
 
 1. **Resolve.** Read strict configuration, resolve the selected profile and overrides, check that requested features are available and select the destination.
 2. **Optional pre hooks.** Run configured commands only when the `hooks` feature is compiled in.
-3. **Read and validate.** Load localized content, pair translations and derive routes; load Tera templates and inventory public files.
-4. **Prepare the stage.** Check output ownership and recovery state; prepare/hash assets, copy public files and render pages with optional HTML processing. Write the sitemap and manifest. Run selected [regression checks](reference.md#regression-checks); enforced differences stop installation, while warning mode continues.
+3. **Read and validate.** Load localized content: stock `.yaml` uses ReGen's strict parser, while declared custom extensions dispatch `PageParser` with bounded UTF-8 `PageInput` and produce `ParsedPage`; validate metadata, pair translations and derive routes; load Tera templates and inventory public files.
+4. **Prepare the stage.** Check output ownership and recovery state, begin the transaction, prepare/hash assets, copy public files and render pages with optional HTML processing. Write the sitemap and manifest. Run selected [regression checks](reference.md#regression-checks); enforced differences stop installation, while warning mode continues.
 5. **Install.** Promote the completed stage into the selected destination and remove the previous tree.
 6. **Optional post hooks.** Evaluate the primary result after success or a failure from steps 2–5. Resolution failure never reaches hooks.
+
+Custom parser output goes through the same metadata, translation-ID, route, output-collision and transactional-installation checks as stock YAML. Parsing or validation errors stop core installation; arbitrary parser-side effects are outside the output-preservation guarantee.
 
 `regen build --profile release --review` keeps release settings and hooks but redirects core output to `review/`, leaving `dist/` untouched. Hooks receive that destination but are not restricted to it.
 
@@ -78,11 +80,7 @@ Inherited `REGEN_ERROR` and `REGEN_ERROR_TRUNCATED` are removed before every com
 
 ### Input gate
 
-Strict fields and duplicate-key rejection catch ambiguous inputs. [Path checks](reference.md#paths-and-filenames) preserve authored case while rejecting case-only collisions, unsafe segments, symlinks and special files. YAML includes, unknown content files, extra language directories and output collisions are rejected. Unicode belongs in content; generic `site` and `data` mappings accept JSON-compatible values. See [content](../src/content.rs), [paths](../src/files.rs) and [configuration](../src/config.rs).
-
-### Translation routes
-
-The relative filename under `pages/`, minus `.yaml`, is the translation ID, not a URL. An omitted `slug` defaults to the YAML basename without `.yaml`: `projects/one.yaml` uses `one`. Every language needs the same IDs and exactly one explicit empty-slug home page; `index.yaml` has no special homepage behavior. Slugs may differ; missing translations fail. [Content source](../src/content.rs).
+Strict TOML and stock YAML fields, with duplicate-key rejection, catch ambiguous inputs. [Path checks](reference.md#paths-and-filenames) preserve authored case while rejecting case-only collisions, unsafe segments, symlinks and special files. YAML includes, unrecognized content extensions, extra language directories and output collisions are rejected. Unicode belongs in content; generic `site` and `data` mappings accept JSON-compatible values. Custom parsers own their source-format rules; ReGen validates the metadata they return. See [content](../src/content.rs), [paths](../src/files.rs) and [configuration](../src/config.rs).
 
 ### Final bytes and inventory
 
@@ -100,7 +98,15 @@ The prefix is unencoded ASCII and case-preserving. It appears in `site_root`, `c
 
 **The deterministic core produces the same output paths and bytes from the same input paths and bytes, ReGen executable and effective build settings.** ReGen sorts file discovery and map iteration, keeps asset hashing deterministic and adds no timestamps. Its `group_by` replacement sorts group keys while preserving item order within each group. Manifest format `1` includes generator/version, profile/review and a sorted file inventory; the manifest excludes itself. [Implementation](../src/lib.rs).
 
-Do not change source files or run another builder against the same site during core generation. Pre hooks may prepare inputs before they are loaded, but arbitrary hook effects are not covered by the deterministic guarantee: commands can read clocks and environment, access the network or alter files after hashing. ReGen does not take a filesystem snapshot or undo those effects. Rebuilding the executable with a different compiler, dependency set or linker may produce different results; reproducible core output does not mean identical binaries or archives across machines.
+Do not change source files or run another builder against the same site during core generation. Pre hooks may prepare inputs before they are loaded, but arbitrary hook effects are not covered by the deterministic guarantee: commands can read clocks and environment, access the network or alter files after hashing. ReGen does not take a filesystem snapshot or undo those effects. The same guarantee does not cover caller-supplied `PageParser` implementations: they are trusted in-process Rust and may observe or alter host state; ReGen does not sandbox or roll back their effects. Rebuilding the executable with a different compiler, dependency set or linker may produce different results; reproducible core output does not mean identical binaries or archives across machines.
+
+## Page parsing and document rendering
+
+`build_with_parser` adds statically supplied page formats to the stock YAML path. `PageParser::extensions()` declares unique ASCII suffixes without leading dots; matching is case-insensitive and `yaml` remains reserved. For each declared source, ReGen supplies bounded UTF-8 `PageInput` with its portable content-relative path, language, extensionless translation ID and text. The parser returns `ParsedPage` with title, description, a portable `.html` template path, optional slug and JSON-compatible data. Stock `.yaml` pages and the CLI keep the built-in strict parser.
+
+The returned page metadata enters the same translation pairing, route, output-collision and transactional-installation checks as YAML. A `PageParser` is trusted in-process Rust supplied by the caller, not a sandbox or runtime plugin; parser-side I/O or other effects are outside ReGen's deterministic guarantee and cannot be rolled back by the output transaction. [Content types](../src/content.rs) and [parser/build API](../src/lib.rs).
+
+`render_document(template, &serde_json::Value)` uses the same Tera engine and escaping/filter policy as site pages for an inline template. It does not load templates or other resources from disk, run build hooks or make network requests. It returns HTML text directly; the caller owns the destination, overwrite policy and any transaction around that output. [Rendering API](../src/lib.rs).
 
 ## Output ownership and interruption recovery
 
@@ -122,10 +128,12 @@ Replacement uses two renames, so the selected output can briefly be absent. Serv
 4. After backup, clear only identified stale recovery output. Both reserved paths must be absent before rebuilding. With no trusted output, move questionable trees aside and rebuild from intact source into an absent selected output.
 5. Run `regen build --site PATH` with the intended `--profile` if needed; inspect its manifest and serve the result before publishing.
 
+## Translation routes
+
+A page's relative filename under `pages/`, minus its own extension, is the translation ID, not a URL. For stock YAML, an omitted `slug` defaults to the YAML basename without `.yaml`: `projects/one.yaml` uses `one`. A custom source such as `projects/one.md` has the same extensionless ID and uses its `PageParser` output. Every language needs the same IDs and exactly one explicit empty-slug home page; `index.yaml` has no special homepage behavior. Slugs may differ; missing translations fail. [Content source](../src/content.rs).
+
 ## Trust and scope
 
-Authors control templates, HTML, JavaScript and media. ReGen is not a hostile-upload sandbox, sanitizer, resource-quota system or metadata scrubber. Escaping is context-dependent; review `safe`, scripts, styles and URL attributes. Core generation makes no network requests or external process calls; [hooks](#trusted-process-boundary) can do both. Generated URLs may still cause browser requests, and build dependencies and their scripts run with the build user's privileges. See [security boundaries](../SECURITY.md).
+Authors control templates, HTML, JavaScript and media. ReGen is not a hostile-upload sandbox, sanitizer, resource-quota system or metadata scrubber. Escaping is context-dependent; review `safe`, scripts, styles and URL attributes. Core generation makes no network requests or external process calls; [hooks](#trusted-process-boundary) can do both. Generated URLs may still cause browser requests, and build dependencies and their scripts run with the build user's privileges. `PageParser` implementations are trusted caller-supplied Rust, not sandboxed plugins. See [security boundaries](../SECURITY.md).
 
-The CLI omits built-in Markdown conversion, automatic translation, remote data fetching, plugins, watching, serving and deployment. Opt-in hooks are arbitrary external commands, not built-in implementations of those features. The documentation you are reading uses repository-only Rust preprocessing around `regen::build(&Path)`, not a second production input format.
-
-Documentation search embeds its index and script in each page. Queries stay in the browser, with results linked to the matching section.
+The CLI omits built-in Markdown conversion, automatic translation, remote data fetching, plugins, watching, serving and deployment. Opt-in hooks are arbitrary external commands, not built-in implementations of those features. The documentation you are reading uses repository-only Rust preprocessing around `regen::build_with_options(&Path, &BuildOptions)`, not a second production input format or `PageParser` implementation.

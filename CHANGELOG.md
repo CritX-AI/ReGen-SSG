@@ -11,6 +11,7 @@
 - Avoid compiling packaged source twice in the local Cargo preflight: install and smoke the archive once, then require a byte-identical publication dry-run archive.
 - Make Linux filesystem-fault injection portable across legacy and `*at` syscalls, and target final asset promotion separately from the intermediate cache move; retain mandatory injection and output-preservation checks.
 - Make every CI verification run retain complete native, container and documentation artifacts without automatic release or deployment; Pages publication remains a separate explicit action.
+- Describe current APIs without release-introduction wording, align architecture and diagrams with parser/document extension boundaries, and prioritize reproducibility, extensibility and reliability before translation features.
 
 ## 1.1.1
 

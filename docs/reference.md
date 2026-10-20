@@ -408,7 +408,7 @@ See [architecture](architecture.md#output-ownership-and-interruption-recovery) f
 
 ## Additional page formats (Rust API)
 
-ReGen 1.2 adds `build_with_parser(root, &BuildOptions, &dyn PageParser)`.
+Rust callers can use `build_with_parser(root, &BuildOptions, &dyn PageParser)` to supply additional page formats.
 Implement `extensions()` with unique ASCII suffixes such as `["md"]`, without
 periods or separators. Matching is case-insensitive; `yaml` remains reserved.
 The parser receives bounded UTF-8 `PageInput` with the portable content-relative
@@ -419,7 +419,7 @@ Parser output uses the existing metadata, translation-pair, route-collision and
 transactional installation checks. Duplicate extensionless IDs across YAML and
 custom formats fail even when their slugs differ. `slug: None` uses the basename;
 an empty string explicitly selects the locale homepage. Stock YAML pages and
-`regen build` retain their built-in parser.
+`regen build` use the built-in parser.
 
 A parser is trusted Rust code supplied by the application, not a sandbox or
 runtime plugin. Its own effects cannot be rolled back. ReGen validates returned
