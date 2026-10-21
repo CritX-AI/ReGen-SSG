@@ -22,6 +22,7 @@ Your templates, your content, your design. The bundled example gets the files in
 - **Build, review, repeat** — [Profiles](docs/reference.md#profiles-and-precedence) keep development and release settings together. Preview the final settings in [separate review output](docs/reference.md#review-the-final-profile); content-hashed asset URLs handle changed files.
 - **Minify with a second opinion** — Tune the [native minifiers](docs/reference.md#minifier-controls), then compare their output with [Rust regression checks](docs/reference.md#regression-checks). Risky processing enables checks by default; choose enforced checks, warnings or an explicit opt-out.
 - **Automate the chores** — Opt-in [build hooks](docs/reference.md#trusted-build-hooks) run trusted commands before generation and after success or failure. Prepare inputs, run your own checks or connect the build to CI.
+- **Click through to your sources** — [`regen dev`](docs/guide.md#live-editing) rebuilds and live-reloads through Caddy. With the browser and VS Code extensions, Ctrl+Click opens the YAML line behind any text and Alt+Click the template line behind any element.
 - **Translations that travel together** — Write each language's content separately, then connect translations by page ID. ReGen builds [localized routes, navigation and language links](docs/guide.md#localized-yaml), catching missing pages before they reach readers.
 
 ## Quickstart
@@ -32,13 +33,13 @@ With [Rust](https://rustup.rs/) and a native linker installed:
 cargo install regen-ssg --version 1 --locked
 ```
 
-Download the [minimal example ZIP](https://github.com/CritX-ai/ReGen/releases/download/v1.2.0/regen-example-1.2.0.zip) and extract `regen-example-1.2.0/`.
+Download the [minimal example ZIP](https://github.com/CritX-ai/ReGen/releases/download/v1.3.0/regen-example-1.3.0.zip) and extract `regen-example-1.3.0/`.
 
 ```sh
-regen build --site regen-example-1.2.0
+regen build --site regen-example-1.3.0
 ```
 
-The build writes English and German pages into `regen-example-1.2.0/dist/`. [Edit the localized content](docs/guide.md#localized-yaml), rebuild, and [preview locally](docs/guide.md#preview-locally-with-caddy).
+The build writes English and German pages into `regen-example-1.3.0/dist/`. [Edit the localized content](docs/guide.md#localized-yaml), rebuild, and [preview locally](docs/guide.md#preview-locally-with-caddy).
 
 Rather skip the compiler? Use [cargo-binstall](docs/releasing.md#cargo-binstall), a [native binary](docs/releasing.md#native-binaries) or a [container](docs/releasing.md#container-image).
 

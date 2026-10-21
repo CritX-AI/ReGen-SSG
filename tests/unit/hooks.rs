@@ -165,7 +165,11 @@ fn optional_pre_failure_continues_but_required_failure_stops_the_sequence() {
         ]
     );
     for event in &events {
-        assert_eq!(event["cwd"], serde_json::to_value(&root).unwrap());
+        // Windows reports a working directory without the canonical verbatim prefix.
+        let cwd = Path::new(event["cwd"].as_str().unwrap())
+            .canonicalize()
+            .unwrap();
+        assert_eq!(cwd, root);
         assert_eq!(event["site"], serde_json::to_value(&root).unwrap());
         assert_eq!(event["output"], serde_json::to_value(&output).unwrap());
         assert_eq!(event["profile"], "preview");

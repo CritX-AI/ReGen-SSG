@@ -87,6 +87,10 @@ pub(crate) struct Page {
     pub slug: String,
     /// Free-form template values without weakening the page metadata schema.
     pub data: BTreeMap<String, Value>,
+    /// Portable source path relative to `content/`; dev provenance only, never
+    /// part of the template context.
+    #[serde(skip)]
+    pub source: String,
 }
 
 fn parser_extensions(parser: Option<&dyn PageParser>) -> Result<BTreeSet<String>> {
@@ -423,7 +427,7 @@ fn read_page(
             })
             .with_context(|| format!("cannot parse page {}", path.display()))?
     };
-    Ok(resolve_page(source, id))
+    Ok(resolve_page(source, id, relative_path))
 }
 
 /// Deserialize authored metadata separately so only an omitted slug uses the filename.
@@ -459,7 +463,7 @@ fn read_yaml_page(path: &Path) -> Result<ParsedPage> {
     })
 }
 
-fn resolve_page(source: ParsedPage, id: &str) -> Page {
+fn resolve_page(source: ParsedPage, id: &str, relative_path: &str) -> Page {
     Page {
         title: source.title,
         description: source.description,
@@ -471,6 +475,7 @@ fn resolve_page(source: ParsedPage, id: &str) -> Page {
                 .to_owned()
         }),
         data: source.data,
+        source: relative_path.to_owned(),
     }
 }
 

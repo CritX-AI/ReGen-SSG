@@ -4,7 +4,7 @@ Two views of the same generator: **software architecture** maps the package and 
 
 ## Crate composition
 
-The [`regen-ssg` Cargo package](../Cargo.toml) produces the `regen` binary and library. Rust callers use `build(&Path)`, `build_with_options(&Path, &BuildOptions)`, or `build_with_parser(&Path, &BuildOptions, &dyn PageParser)` and receive `BuildSummary`. The standalone `render_document(&str, &serde_json::Value)` API returns HTML for caller-owned output. Implementation modules stay private; the CLI and Rust callers share configuration.
+The [`regen-ssg` Cargo package](../Cargo.toml) produces the `regen` binary and library. Rust callers use `build(&Path)`, `build_with_options(&Path, &BuildOptions)`, or `build_with_parser(&Path, &BuildOptions, &dyn PageParser)` and receive `BuildSummary`. The standalone `render_document(&str, &serde_json::Value)` API returns HTML for caller-owned output, and `serve_dev` runs the live editing loop behind `regen dev`. Implementation modules stay private; the CLI and Rust callers share configuration.
 
 <div class="crate-composition">
 
@@ -17,6 +17,8 @@ The [`regen-ssg` Cargo package](../Cargo.toml) produces the `regen` binary and l
 | [`assets.rs`](../src/assets.rs) | Process standalone CSS/JavaScript, check native canonical output and hash final bytes. See [engine policy](#asset-pipeline). |
 | [`html.rs`](../src/html.rs) | Adapt the native HTML engine and compare parsed trees with `minify-html`. |
 | [`hooks.rs`](../src/hooks.rs) | Execute trusted commands only with the non-default `hooks` feature. See the [process boundary](#trusted-process-boundary). |
+| [`dev.rs`](../src/dev.rs) | Watch inputs, rebuild dev output, publish reload state and supervise Caddy. See the [dev server boundary](#dev-server-boundary). |
+| [`source_map.rs`](../src/source_map.rs) | Annotate literal template start tags, index YAML scalar positions and embed page provenance in dev output only. |
 | <span id="filesystem-boundary"></span>[`files.rs`](../src/files.rs) | Check paths, inventory files, bound text reads and write exclusively; `Transaction` stages output and tracks recovery. |
 
 </div>
@@ -60,6 +62,14 @@ Unreadable or invalid configuration, failed profile resolution or unavailable re
 Inherited `REGEN_ERROR` and `REGEN_ERROR_TRUNCATED` are removed before every command. Error details can contain source data or paths; disclose them only to trusted tools. [Hook configuration](reference.md#trusted-build-hooks), [security boundary](../SECURITY.md).
 
 </details>
+
+## Dev server boundary
+
+`regen dev` is a local editing tool, not a second output format. [`dev.rs`](../src/dev.rs) calls a separate build path that loads templates through [`source_map.rs`](../src/source_map.rs), replaces `site.base_url` with the loopback URL and installs `.regen-dev/output` through the same transaction as other builds. `build`, `build_with_options` and `build_with_parser` never annotate output, so `dist/` and `review/` keep their bytes. Dev builds run no hooks and use the stock YAML parser.
+
+Serving is delegated: ReGen writes a Caddyfile with the admin API off and a `127.0.0.1` bind, starts exactly one Caddy child with fixed arguments and terminates it on shutdown. The reload client polls a static `state.json`, so ReGen contains no HTTP server. The server has no authentication; any local process or web page in the browser can request dev pages while it runs, and they reveal the site's absolute path.
+
+Editor opening stays outside ReGen. The browser extensions only activate on loopback pages with the dev source block and build an editor URL. The VS Code extension accepts such a URL only for a site root found in its trusted workspace folders and only opens existing regular files whose real path lies under that site's `content/` or `templates/`.
 
 ## Build sequence
 
@@ -136,4 +146,4 @@ A page's relative filename under `pages/`, minus its own extension, is the trans
 
 Authors control templates, HTML, JavaScript and media. ReGen is not a hostile-upload sandbox, sanitizer, resource-quota system or metadata scrubber. Escaping is context-dependent; review `safe`, scripts, styles and URL attributes. Core generation makes no network requests or external process calls; [hooks](#trusted-process-boundary) can do both. Generated URLs may still cause browser requests, and build dependencies and their scripts run with the build user's privileges. `PageParser` implementations are trusted caller-supplied Rust, not sandboxed plugins. See [security boundaries](../SECURITY.md).
 
-The CLI omits built-in Markdown conversion, automatic translation, remote data fetching, plugins, watching, serving and deployment. Opt-in hooks are arbitrary external commands, not built-in implementations of those features. The documentation you are reading uses repository-only Rust preprocessing around `regen::build_with_options(&Path, &BuildOptions)`, not a second production input format or `PageParser` implementation.
+The CLI omits built-in Markdown conversion, automatic translation, remote data fetching, plugins and deployment. `regen dev` watches sources and delegates serving to Caddy for local editing only. Opt-in hooks are arbitrary external commands, not built-in implementations of those features. The documentation you are reading uses repository-only Rust preprocessing around `regen::build_with_options(&Path, &BuildOptions)`, not a second production input format or `PageParser` implementation.

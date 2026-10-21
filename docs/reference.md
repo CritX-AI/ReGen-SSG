@@ -24,6 +24,28 @@ Omit `--site` to build the current directory. The default `release` profile writ
 
 The four `--minify-*` switches take `true` or `false`; `--regression-checks` also accepts `warn`. `--review` is a flag. CLI overrides apply last and leave `regen.toml` unchanged. Profiles cannot override `site.base_url`.
 
+### Live editing server
+
+```sh
+regen dev --site my-site
+```
+
+`regen dev` builds the selected profile into `.regen-dev/output/` with source annotations, then starts Caddy on the loopback port and rebuilds when watched inputs change. See [live editing](guide.md#live-editing) for the browser and VS Code workflow.
+
+| `regen dev` option | Value / default | Effect |
+| --- | --- | --- |
+| `--site` | Path; `.` | Directory containing `regen.toml` |
+| `--profile` | Profile name; `dev` | Settings for dev output; hooks never run |
+| `--port` | Port; `8000` | Serve `http://127.0.0.1:PORT/`, which also replaces `site.base_url` in dev pages |
+| `--caddy` | Program; `caddy` | Caddy executable, run as `caddy run --config .regen-dev/control/Caddyfile --adapter caddyfile` |
+| `--no-serve` | No value | Watch and rebuild without starting Caddy |
+| `--control-stdin` | No value | Stop cleanly when stdin closes or reads a `quit` line |
+| `--json` | No value | Print one JSON object per event: `built`, `failed` or `serving` |
+
+The generated Caddyfile disables Caddy's admin API, binds only `127.0.0.1`, sends `Cache-Control: no-store` and maps `/__regen/` to `.regen-dev/control/`, which holds the reload client and `state.json` (`generation`, `ok`, `error`). Inputs are polled every 250 ms by path, size and modification time. Ctrl+C stops both processes in a terminal; editor integrations should use `--control-stdin`.
+
+Rust applications can call `regen::serve_dev(&Path, &DevOptions, &AtomicBool, &mut dyn FnMut(DevEvent))`; it returns after the stop flag is set and Caddy is terminated.
+
 ### Review the final profile
 
 `regen build --profile release --review` keeps release settings and hooks but writes `review/`; substitute a custom profile name when needed. Core generation leaves `dist/` untouched. Templates, the manifest and the hook environment still report the selected profile, with review output enabled.

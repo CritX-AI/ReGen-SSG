@@ -141,6 +141,11 @@ class SourceSafety(unittest.TestCase):
                 self.assertFalse(destination.exists())
                 self.assertFalse((self.directory / "outside").exists())
 
+    def test_windows_package_listing_compares_portable_names(self):
+        listing = "Cargo.toml\r\nsrc\\lib.rs\r\ntests\\unit\\dev.rs\r\n"
+        self.assertEqual(check_cargo.package_listing(listing), ["Cargo.toml", "src/lib.rs", "tests/unit/dev.rs"])
+        self.assertEqual(check_cargo.package_listing("src/lib.rs\n"), ["src/lib.rs"])
+
     def test_source_inventory_rejects_unreviewable_inputs(self):
         bundle = self.bundle
         included = [f"/{name}" for name in bundle.sources]

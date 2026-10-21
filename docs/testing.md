@@ -21,6 +21,7 @@ The suite builds small, real sites in isolated temporary directories. It checks:
 - **Transitions:** rebuilds, deleted pages and ownership checks.
 - **CLI:** the real executable, exit status, diagnostics and generated files.
 - **Translations:** translation completeness, translated routes and template context.
+- **Live editing:** exact template and YAML positions, dev page injection, rebuilds, failure state, the CLI event stream and Caddy start, failure and shutdown against a fake Caddy test target.
 
 ### Optional minifier features
 
@@ -52,6 +53,10 @@ The upstream APIs, test collections and issue trackers explain the engines and t
 | Oxc 0.95.0 | [Compression options](https://docs.rs/oxc_minifier/0.95.0/oxc_minifier/struct.CompressOptions.html), [tree-shaking options](https://docs.rs/oxc_minifier/0.95.0/oxc_minifier/struct.TreeShakeOptions.html) | [Minifier tests](https://github.com/oxc-project/oxc/tree/main/crates/oxc_minifier/tests) | [Issues](https://github.com/oxc-project/oxc/issues), [minifier changelog](https://github.com/oxc-project/oxc/blob/main/crates/oxc_minifier/CHANGELOG.md), [releases](https://github.com/oxc-project/oxc/releases) |
 
 HTML links pin the version used by ReGen; other test and issue links follow upstream development. Check `Cargo.lock` when investigating a bug—a fix upstream may not be in your binary yet.
+
+## Editor and browser extensions
+
+`node --test "extensions/**/*.test.js"` (Node 22 or newer) covers source resolution, the inert-page gate, editor URLs, the VS Code open validator with real junctions or symlinks, site discovery and the dev server controller. `python scripts/package_extensions.py` checks the closed manifest rules and writes the archives; `scripts/test_package_extensions.py` rejects each boundary violation. `python scripts/dev_smoke.py --binary PATH --caddy PATH` serves `examples/minimal` with a real Caddy, edits and breaks it, and checks reload state and shutdown. Clicking in a live browser remains a manual check.
 
 ## Distribution checks
 

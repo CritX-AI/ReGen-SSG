@@ -1,6 +1,6 @@
 [package]
 name = "regen-ssg"
-version = "1.2.0"
+version = "1.3.0"
 edition = "2024"
 rust-version = "1.98.1"
 description = "Opinionated, reproducible multilingual static site generation with Tera and YAML"
@@ -25,11 +25,15 @@ include = [
     "/src/assets.rs",
     "/src/config.rs",
     "/src/content.rs",
+    "/src/dev.rs",
     "/src/files.rs",
     "/src/hooks.rs",
     "/src/html.rs",
     "/src/lib.rs",
     "/src/main.rs",
+    "/src/source_map.rs",
+    "/tests/dev.rs",
+    "/tests/fake_caddy.rs",
     "/tests/generation.rs",
     "/tests/common/mod.rs",
     "/tests/windows_paths.rs",
@@ -37,6 +41,8 @@ include = [
     "/tests/unit/files.rs",
     "/tests/unit/rendering.rs",
     "/tests/unit/build_config.rs",
+    "/tests/unit/dev.rs",
+    "/tests/unit/source_map.rs",
     "/tests/unit/hooks.rs",
     "/tests/unit/html.rs",
     "/tests/minification_assets.rs",
@@ -107,6 +113,12 @@ name = "regen"
 name = "regen"
 path = "src/main.rs"
 
+# Caddy test double for `regen dev`; a plain program, so no libtest harness.
+[[test]]
+name = "fake_caddy"
+path = "tests/fake_caddy.rs"
+harness = false
+
 [features]
 default = ["minify-html", "minify-css", "minify-js"]
 minify-html = ["dep:minify-html", "dep:scraper"]
@@ -117,6 +129,7 @@ hooks = []
 [dependencies]
 anyhow = "=1.0.104"
 clap = { version = "=4.6.5", features = ["derive"] }
+granit-parser = { version = "=1.2.1", default-features = false, features = ["std"] }
 lightningcss = { version = "=1.0.0-alpha.72", default-features = false, optional = true }
 minify-html = { version = "=0.18.1", optional = true }
 oxc_allocator = { version = "=0.95.0", optional = true }

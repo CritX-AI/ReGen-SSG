@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Add `regen dev`: watch site inputs, rebuild source-annotated output into `.regen-dev/output` and serve it through a Caddy child bound to `127.0.0.1` with live reload, an error overlay that keeps the last good build, JSON events and stdin shutdown control.
+- Add Chromium and Firefox Manifest V3 extensions: Ctrl+Click opens the YAML line behind rendered text and Alt+Click opens the template line and column of an element; modifiers and the editor URL are configurable.
+- Add a dependency-free VS Code extension that starts and stops the dev server and opens files through a `vscode://critx.regen-ssg/open` handler limited to `content/` and `templates/` of sites in trusted workspace folders.
+- Add `serve_dev`, `DevOptions` and `DevEvent` to the Rust API; existing build APIs, `dist/` and `review/` output are unchanged.
+- Add deterministic extension packaging with closed manifest checks and a real-Caddy dev smoke script.
+- Resolve the dev smoke fixture's temporary root before invoking the strict source reader, including macOS `/var` aliases; retain symlink rejection in the renderer.
+
 ## 1.2.0
 
 - Add the statically supplied `PageParser` API for additional content formats, with the same translation, route, metadata and transactional-output checks as stock YAML.

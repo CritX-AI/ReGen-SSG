@@ -9,11 +9,13 @@
 mod assets;
 mod config;
 mod content;
+mod dev;
 mod files;
 #[cfg(feature = "hooks")]
 mod hooks;
 #[cfg(feature = "minify-html")]
 mod html;
+mod source_map;
 #[cfg(test)]
 #[path = "../tests/common/mod.rs"]
 mod test_support;
@@ -24,6 +26,7 @@ use config::ResolvedBuild;
 pub use config::{BuildOptions, RegressionCheckMode};
 use content::{Content, route};
 pub use content::{PageInput, PageParser, ParsedPage};
+pub use dev::{DevEvent, DevOptions, serve_dev};
 use files::{PathCases, Transaction, files, output_file, read_text, reject_symlinks, write_output};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -183,13 +186,13 @@ fn build_with_options_and_parser(
     let settings = config.resolve_build(options)?;
     #[cfg(not(feature = "hooks"))]
     {
-        build_site(&root, &config, &settings, parser)
+        build_site(&root, &config, &settings, parser, None)
     }
     #[cfg(feature = "hooks")]
     {
         let output = root.join(if settings.review { "review" } else { "dist" });
         let built = hooks::run_pre(&settings, &root, &output)
-            .and_then(|()| build_site(&root, &config, &settings, parser));
+            .and_then(|()| build_site(&root, &config, &settings, parser, None));
         let post = hooks::run_post(&settings, &root, &output, built.as_ref().err());
         match (built, post) {
             (Ok(summary), Ok(())) => Ok(summary),
@@ -205,11 +208,30 @@ fn build_with_options_and_parser(
     }
 }
 
+/// Build annotated dev output for `regen dev` without hooks or a custom parser.
+///
+/// `base_url` replaces `site.base_url` so links resolve against the loopback server.
+fn build_dev(
+    root: &Path,
+    options: &BuildOptions<'_>,
+    base_url: &str,
+    display_root: &str,
+) -> Result<BuildSummary> {
+    let mut config = Config::load(root)?;
+    config.site.base_url = base_url.to_owned();
+    config.base_path = String::new();
+    let settings = config.resolve_build(options)?;
+    build_site(root, &config, &settings, None, Some(display_root))
+}
+
+/// `dev_root` selects annotated `.regen-dev/output` and names the site root in
+/// embedded provenance; `None` is the ordinary static build.
 fn build_site(
     root: &Path,
     config: &Config,
     settings: &ResolvedBuild,
     parser: Option<&dyn PageParser>,
+    dev_root: Option<&str>,
 ) -> Result<BuildSummary> {
     let mut content = match parser {
         Some(parser) => Content::load_with_parser(root, config, Some(parser))?,
@@ -231,14 +253,24 @@ fn build_site(
             .to_str()
             .expect("files validates UTF-8 paths")
             .replace(std::path::MAIN_SEPARATOR, "/");
-        templates.push((name, read_text(&source)?));
+        let text = read_text(&source)?;
+        let text = match dev_root {
+            Some(_) => source_map::annotate_template(&name, &text),
+            None => text,
+        };
+        templates.push((name, text));
     }
     let mut tera = tera_engine();
     tera.add_raw_templates(templates)
         .map_err(|error| anyhow::anyhow!("cannot load templates: {error}"))?;
     let public_root = root.join("public");
     let public = files(&public_root, true)?;
-    let transaction = Transaction::begin(root, if settings.review { "review" } else { "dist" })?;
+    let output_name = match dev_root {
+        Some(_) => dev::DEV_OUTPUT,
+        None if settings.review => "review",
+        None => "dist",
+    };
+    let transaction = Transaction::begin(root, output_name)?;
     let stage = transaction.stage();
     let assets = assets::prepare(
         root,
@@ -257,6 +289,11 @@ fn build_site(
     let mut page_count = 0;
     for language in &config.languages {
         let localized = &content.localized[&language.code];
+        let site_file = format!("content/{}/site.yaml", language.code);
+        let site_entries = match dev_root {
+            Some(_) => source_map::index_yaml(&site_file, &read_text(&root.join(&site_file))?)?,
+            None => Vec::new(),
+        };
         let navigation: Vec<_> = localized
             .pages
             .iter()
@@ -307,6 +344,25 @@ fn build_site(
             let html = tera.render(&page.template, &context).map_err(|error| {
                 anyhow::anyhow!("cannot render {} page {id}: {error}", language.code)
             })?;
+            let html = match dev_root {
+                Some(display_root) => {
+                    let page_file = format!("content/{}", page.source);
+                    let page_entries =
+                        source_map::index_yaml(&page_file, &read_text(&root.join(&page_file))?)?;
+                    source_map::inject(
+                        &html,
+                        &source_map::PageSource {
+                            format: 1,
+                            root: display_root,
+                            page: page_file,
+                            template: format!("templates/{}", page.template),
+                            site: site_file.clone(),
+                            entries: page_entries.iter().chain(&site_entries).collect(),
+                        },
+                    )
+                }
+                None => html,
+            };
             let relative = format!("{}index.html", path.trim_start_matches('/'));
             #[cfg(feature = "minify-html")]
             let bytes = if settings.minify.html {

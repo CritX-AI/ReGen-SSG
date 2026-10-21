@@ -3,6 +3,7 @@
 /.maintainer/
 **/dist/
 **/review/
+**/.regen-dev/
 **/.regen-stage/
 **/.regen-previous/
 **/__pycache__/

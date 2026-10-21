@@ -25,6 +25,32 @@ Open `http://127.0.0.1:8000/`. Use `--root review` for a review build. Set `site
 
 </details>
 
+## Live editing
+
+`regen dev` watches `regen.toml`, `content/`, `templates/`, `assets/` and `public/`, rebuilds into `.regen-dev/output/` and serves it with [Caddy](https://caddyserver.com/docs/install) on `http://127.0.0.1:8000/`. Pages reload after each successful build. A failed build keeps the last good page and shows the error at the bottom of the window.
+
+```sh
+regen dev --site my-site
+```
+
+Add the **ReGen Dev Inspector** browser extension (Chromium or Firefox) and click straight into your sources, much like SyncTeX for documents:
+
+- **Ctrl+Click** text to open the YAML line that holds it: the page file first, then the language's `site.yaml`. Text without a match opens the page file.
+- **Alt+Click** an element to open the template line and column of its start tag, including base templates, includes and macros.
+
+Files open in VS Code through the **ReGen** extension, whose **ReGen: Start Dev Server** command runs the same server for a site in your trusted workspace. Other editors work through the inspector's editor URL option, for example `vscode://file/{absolute}:{line}:{column}`.
+
+<details>
+<summary>Install the extensions and know the limits</summary>
+
+Package the extensions with `python scripts/package_extensions.py`; the archives land in `target/extensions/`. Load the extracted Chromium archive from `chrome://extensions` (Developer mode, then Load unpacked), the Firefox archive from `about:debugging` (Load Temporary Add-on), and install the `.vsix` with `code --install-extension`. The inspector only runs on `127.0.0.1` and `localhost` pages that carry ReGen's dev source block.
+
+- **Dev output is not your site.** Dev pages use the loopback base URL and carry `data-regen-template` attributes, an embedded source index with the absolute site path and the reload script. Never deploy `.regen-dev/`; build `dist/` with `regen build`, and add `.regen-dev/` to `.gitignore`.
+- **Mapping is best effort.** Content matching compares rendered text with YAML values, so values changed by filters or joined in templates open the page file instead. Tags whose names come from Tera expressions and markup inserted with `safe` use the nearest annotated ancestor.
+- **One builder at a time.** `regen dev` holds the site's `.regen-stage` lock while it rebuilds, so a concurrent `regen build` fails rather than racing it. Build hooks do not run in dev builds.
+
+</details>
+
 ## Site layout
 
 ```text

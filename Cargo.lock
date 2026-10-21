@@ -1835,10 +1835,11 @@ dependencies = [
 
 [[package]]
 name = "regen-ssg"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "anyhow",
  "clap",
+ "granit-parser",
  "lightningcss",
  "minify-html",
  "oxc_allocator",

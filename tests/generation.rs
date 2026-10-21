@@ -30,7 +30,14 @@ fn fixture() -> TempDir {
         if entry.file_type().is_dir() {
             fs::create_dir_all(&destination).unwrap();
         } else {
-            fs::copy(entry.path(), &destination).unwrap();
+            // Restore committed LF text when a Windows checkout converted line endings;
+            // fixture edits below match exact spellings such as `slug: ""\n`.
+            let bytes = fs::read(entry.path()).unwrap();
+            let bytes = match String::from_utf8(bytes) {
+                Ok(text) => text.replace("\r\n", "\n").into_bytes(),
+                Err(error) => error.into_bytes(),
+            };
+            fs::write(&destination, bytes).unwrap();
         }
     }
     // Extra routes belong to regression fixtures, not the shipped two-page poem.

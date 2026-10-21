@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "ReGen Dev Inspector",
+  "version": "1.3.0",
+  "description": "Ctrl+Click opens ReGen content and Alt+Click opens templates from regen dev pages.",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1/*", "http://localhost/*"],
+      "js": ["resolve.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_ui": {"page": "options.html", "open_in_tab": false}
+}
