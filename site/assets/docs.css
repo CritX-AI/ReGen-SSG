@@ -1,4 +1,4 @@
-/* CritX signal-board reading surface. Identity assets remain canonical snapshots. */
+/* ReGen reading surface: Neon Current color and type, canonical identity geometry. */
 @font-face {
   font-family: "Space Grotesk";
   src: url("fonts/space-grotesk-latin-variable.woff2") format("woff2");
@@ -8,10 +8,26 @@
 }
 
 @font-face {
-  font-family: "IBM Plex Sans";
-  src: url("fonts/ibm-plex-sans-latin-variable.woff2") format("woff2");
+  font-family: "Chakra Petch";
+  src: url("fonts/chakra-petch-latin-600.woff2") format("woff2");
   font-style: normal;
-  font-weight: 400 600;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("fonts/chakra-petch-latin-700.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Manrope";
+  src: url("fonts/manrope-latin-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
   font-display: swap;
 }
 
@@ -26,27 +42,30 @@
 :root {
   color-scheme: dark;
   --black: #000000;
-  --canvas: #05070a;
-  --surface: #0b0f14;
-  --raised: #121820;
-  --silver: #b9c2cf;
-  --muted: #b0b9c6;
-  --white: #f5f7fa;
-  --orange: #ff914d;
+  --canvas: #08090c;
+  --surface: #14151b;
+  --raised: #242630;
+  --silver: #dddce4;
+  --muted: #bdbbc9;
+  --white: #f4f1ea;
+  --orange: #ff944d;
   --green: #72e6a2;
   --red: #e02f3f;
-  --cyan: #8fc7c7;
-  --cyan-bright: #a7f0f2;
-  --rule: rgb(185 194 207 / 0.25);
-  --rule-strong: rgb(185 194 207 / 0.52);
-  --display: "Space Grotesk", "Avenir Next", ui-sans-serif, sans-serif;
-  --sans: "IBM Plex Sans", "Helvetica Neue", ui-sans-serif, sans-serif;
+  --cyan: #31ead1;
+  --cyan-bright: #a0ffed;
+  --rule: rgb(221 220 228 / 0.22);
+  --rule-strong: rgb(221 220 228 / 0.5);
+  --display: "Chakra Petch", "Avenir Next", ui-sans-serif, sans-serif;
+  --wordmark: "Space Grotesk", "Avenir Next", ui-sans-serif, sans-serif;
+  --sans: "Manrope", "Helvetica Neue", ui-sans-serif, sans-serif;
   --mono: "IBM Plex Mono", "SFMono-Regular", ui-monospace, monospace;
   color: var(--white);
   background: var(--canvas);
   font-family: var(--sans);
   font-size: 18px;
-  line-height: 1.65;
+  line-height: 1.7;
+  font-synthesis: style;
+  text-rendering: optimizeLegibility;
   scrollbar-color: var(--silver) var(--surface);
   caret-color: var(--cyan-bright);
 }
@@ -59,8 +78,8 @@ a:hover { color: var(--cyan-bright); text-decoration-thickness: 2px; }
 ::selection { background: var(--cyan-bright); color: var(--black); }
 [id] { scroll-margin-block-start: 1.5rem; }
 
-.site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; min-height: 6.5rem; padding-block: 1.25rem; border-block-end: 1px solid var(--silver); }
-.wordmark { display: inline-flex; align-items: center; gap: 0.75rem; min-height: 44px; color: var(--white); font-family: var(--display); font-weight: 700; line-height: 1.08; letter-spacing: -0.04em; text-decoration: none; }
+.site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; min-height: 6.5rem; padding-block: 1.25rem; border-block-end: 1px solid var(--rule-strong); }
+.wordmark { display: inline-flex; align-items: center; gap: 0.75rem; min-height: 44px; color: var(--white); font-family: var(--wordmark); font-weight: 700; line-height: 1.08; letter-spacing: -0.04em; text-decoration: none; }
 .wordmark:hover { color: var(--white); }
 .brand-mark { display: block; flex: none; width: 48px; height: 48px; }
 .brand-name { font-size: 1.75rem; }
@@ -142,12 +161,12 @@ main:focus { outline: none; }
 main:focus-visible { outline: 2px solid var(--cyan-bright); outline-offset: 8px; }
 .page-header { margin-block-end: 2rem; padding-block-end: 1.75rem; border-block-end: 1px solid var(--rule); }
 h1, .prose h2, .prose h3, .prose h4 { font-family: var(--display); text-wrap: balance; }
-h1 { margin: 0; font-size: clamp(2.25rem, 4.5vw, 3.75rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.04em; overflow-wrap: anywhere; }
+h1 { margin: 0; font-size: clamp(2.25rem, 4.5vw, 3.75rem); font-weight: 700; line-height: 1.12; letter-spacing: -0.025em; overflow-wrap: anywhere; }
 .home-page h1 { font-size: clamp(3.5rem, 7vw, 5.5rem); }
 .regen-wordmark { display: block; width: 420px; max-width: 100%; height: auto; }
 .page-lead { margin: 1.25rem 0 0; color: var(--silver); font-size: clamp(1.05rem, 1.5vw, 1.2rem); line-height: 1.55; }
 .lead-curtain { margin: 1.75rem 0 0; }
-.lead-curtain-magic { display: block; color: var(--white); font: 600 clamp(2rem, 3.5vw, 3.25rem)/1.1 var(--display); letter-spacing: -0.04em; }
+.lead-curtain-magic { display: block; color: var(--white); font: 600 clamp(2rem, 3.5vw, 3.25rem)/1.12 var(--display); letter-spacing: -0.025em; }
 .lead-curtain-opening { position: relative; display: block; isolation: isolate; width: fit-content; max-width: 100%; overflow: hidden; margin-block: 0.35rem 0; padding: 0.2rem 0; color: var(--cyan-bright); font: 600 clamp(1.65rem, 2.75vw, 2.6rem)/1.2 var(--display); letter-spacing: -0.025em; text-wrap: balance; }
 .lead-curtain-words { position: relative; z-index: 1; }
 .lead-curtain-scene { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent), linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-composite: intersect; }
@@ -204,6 +223,7 @@ h1 { margin: 0; font-size: clamp(2.25rem, 4.5vw, 3.75rem); font-weight: 700; lin
   .home-page .lead-curtain { margin: 0; }
 }
 .prose { min-width: 0; overflow-wrap: anywhere; }
+.prose :where(p, ul, ol, dl, blockquote) { max-inline-size: 70ch; }
 .prose p { margin: 0 0 1.25rem; }
 .prose h2 { margin: 3rem 0 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--rule); font-size: 1.85rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
 .prose #build-and-upload { border-block-start: 0; padding-block-start: 0; }
@@ -256,7 +276,7 @@ code, pre, kbd, samp { font-family: var(--mono); }
 /* Native language and workflow controls keep the real files inspectable without scripts. */
 .poem-example, .poem-workflow { min-width: 0; margin: 0; padding: 0; border: 0; }
 .poem-example { display: grid; grid-template-columns: clamp(4.75rem, 12vw, 6.75rem) minmax(0, 1fr); grid-template-rows: 48px 48px 1fr; align-items: start; }
-.poem-intro { margin: 0 0 1.25rem; color: var(--silver); }
+.poem-intro { max-inline-size: 70ch; margin: 0 0 1.25rem; color: var(--silver); }
 .poem-language, .poem-stage, .poem-legend { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .poem-tab { display: flex; grid-column: 1; align-items: center; height: 48px; padding: 0.65rem; border-inline-start: 1px solid transparent; color: var(--silver); font: 400 0.85rem/1.4 var(--sans); cursor: pointer; }
 .poem-tab[for="poem-language-en"] { grid-row: 1; }
@@ -294,7 +314,7 @@ code, pre, kbd, samp { font-family: var(--mono); }
 /* A native-radio signal diagram: color identifies work, geometry shows causality. */
 .architecture-explorer { --arch-cyan: #2ed3d6; --arch-orange: #efa64b; --arch-green: #86caa5; --arch-error: #f87860; container-type: inline-size; min-width: 0; margin-block-end: 3rem; overflow-wrap: anywhere; }
 .architecture-explorer > h2 { margin: 0 0 1rem; font: 600 clamp(1.45rem, 3vw, 1.85rem)/1.2 var(--display); letter-spacing: -0.025em; text-wrap: balance; }
-.architecture-instruction { margin: 0 0 1.5rem; color: var(--muted); font-size: 0.85rem; }
+.architecture-instruction { max-inline-size: 70ch; margin: 0 0 1.5rem; color: var(--muted); font-size: 0.85rem; }
 .architecture-console { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; margin: 0; padding: 0; border: 0; }
 .architecture-software { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .architecture-choice, .architecture-legend { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -338,7 +358,7 @@ code, pre, kbd, samp { font-family: var(--mono); }
 .architecture-dependency-group[data-feature="minify-css"] { --dependency-color: var(--arch-green); }
 .architecture-dependency-group[data-feature="minify-js"] { --dependency-color: var(--arch-cyan); }
 .architecture-dependency-group:last-child { border-block-end: 0; padding-block-end: 0; }
-.architecture-dependency-group dt { color: var(--dependency-color); font: 500 0.9rem/1.5 var(--display); }
+.architecture-dependency-group dt { color: var(--dependency-color); font: 600 0.9rem/1.5 var(--display); }
 .architecture-feature-state { display: block; margin-block-start: 0.25rem; color: var(--silver); font: 400 0.72rem/1.5 var(--sans); }
 .architecture-dependency-group dd { min-width: 0; margin: 0; }
 .architecture-crates { display: flex; flex-wrap: wrap; gap: 0 0.85rem; margin: 0; padding: 0; list-style: none; }
@@ -384,7 +404,7 @@ code, pre, kbd, samp { font-family: var(--mono); }
 .architecture-transform-lane > a { position: relative; display: grid; place-items: center; min-width: 0; min-height: 64px; padding: 0.6rem 0.3rem; border: 1px solid #58737e; text-align: center; }
 .architecture-transform-lane > a:not(:first-child)::before { content: ""; position: absolute; right: calc(100% + 4px); top: 50%; width: calc(3rem - 8px); height: 1px; background: var(--arch-cyan); }
 .architecture-transform-lane > a:not(:first-child)::after { content: ""; position: absolute; right: calc(100% + 3px); top: calc(50% - 4px); border-block: 4px solid transparent; border-inline-start: 7px solid var(--arch-cyan); }
-.architecture-transform-lane strong { font: 500 0.9rem var(--display); }
+.architecture-transform-lane strong { font: 600 0.9rem var(--display); }
 .architecture-transform-lane > a:last-child { color: var(--arch-cyan); border-color: var(--arch-cyan); }
 .architecture-seal { display: grid; place-items: center; min-height: 64px; margin-block-start: 1.25rem; padding: 0.75rem; border: 1px solid var(--arch-cyan); border-block-end-width: 2px; }
 .architecture-seal > strong { color: var(--arch-cyan); font: 400 1rem var(--mono); }
@@ -395,7 +415,7 @@ code, pre, kbd, samp { font-family: var(--mono); }
 .architecture-replacement-table td:nth-child(2) { color: var(--arch-orange); }
 .architecture-replacement-table td:nth-child(3) { color: var(--arch-green); }
 .architecture-replacement-table .architecture-removed { color: var(--muted); }
-.architecture-operation { display: flex; align-items: center; min-height: 44px; font: 500 0.9rem/1.4 var(--display); }
+.architecture-operation { display: flex; align-items: center; min-height: 44px; font: 600 0.9rem/1.4 var(--display); }
 @keyframes architecture-scan { 0% { top: 0; opacity: 0; } 12% { opacity: 0.6; } 80% { opacity: 0.2; } 100% { top: 100%; opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .architecture-panel::before { animation: architecture-scan 850ms cubic-bezier(0.16, 1, 0.3, 1) 1; }
@@ -417,13 +437,12 @@ code, pre, kbd, samp { font-family: var(--mono); }
 }
 .architecture-figure { min-width: 0; margin: 0 0 3.5rem; overflow-wrap: anywhere; }
 .home-overview .architecture-figure { margin-block-end: 0.75rem; }
-.figure-heading { margin: 0; padding-block: 1.25rem 0.75rem; border-block-start: 1px solid var(--silver); font-family: var(--display); font-size: 1.5rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1.25; text-wrap: balance; }
-.story-intro { margin: 0 0 1.75rem; color: var(--silver); }
+.figure-heading { margin: 0; padding-block: 1.25rem 0.75rem; border-block-start: 1px solid var(--rule-strong); font-family: var(--display); font-size: 1.5rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1.25; text-wrap: balance; }
 .figure-caption { margin: 0; padding-block: 0.85rem; color: var(--muted); font-size: 0.8rem; line-height: 1.65; overflow-wrap: anywhere; }
 .figure-caption p { margin: 0 0 0.75rem; }
 .figure-caption p:last-child { margin-block-end: 0; }
 
-.site-footer { padding-block-start: 1.5rem; border-block-start: 1px solid var(--silver); color: var(--muted); font-size: 0.8rem; }
+.site-footer { padding-block-start: 1.5rem; border-block-start: 1px solid var(--rule-strong); color: var(--muted); font-size: 0.8rem; }
 .site-footer p { margin: 0; }
 .skip { position: absolute; z-index: 2; inset-block-start: 0.5rem; inset-inline-start: 1rem; transform: translateY(-200%); padding: 0.75rem 1rem; background: var(--black); border: 1px solid var(--cyan-bright); }
 .skip:focus { transform: none; }
@@ -458,9 +477,6 @@ details[open] > summary { margin-block-end: 0.5rem; }
   .page-header { margin-block-end: 1.5rem; }
 }
 
-@media (max-width: 40rem) {
-  .story-intro { margin-block-end: 1.25rem; }
-}
 
 @media (max-width: 30rem) {
   .site-header { align-items: flex-start; }
@@ -487,6 +503,7 @@ details[open] > summary { margin-block-end: 0.5rem; }
   .reading-layout { display: block; margin: 0; }
   .page-header { margin-block-end: 1.5rem; }
   h1, .home-page h1 { font-size: 28pt; }
+  .regen-wordmark { filter: brightness(0); }
   .prose pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }
   .prose pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
   .table-scroll { overflow: visible; }

@@ -22,6 +22,23 @@
     return typeof value === "string" && value.length > 0;
   }
 
+  function isEditorUrl(value) {
+    return isString(value) && !/[\u0000-\u001f\u007f]/.test(value);
+  }
+
+  function validateSettings(stored) {
+    if (!stored || !MODIFIERS.includes(stored.content) || !MODIFIERS.includes(stored.template)) {
+      return "Choose one supported modifier for each source.";
+    }
+    if (stored.content === stored.template) {
+      return "Choose different modifiers for content and templates.";
+    }
+    if (!isEditorUrl(stored.editorUrl)) {
+      return "Enter a non-empty editor URL.";
+    }
+    return null;
+  }
+
   // Parse the dev provenance block; anything else leaves the extension inert.
   function readSource(document) {
     const element = document.getElementById("regen-dev-source");
@@ -42,7 +59,8 @@
     }
     const entries = source.entries.filter(
       (entry) => entry && isString(entry.file) && isString(entry.text) &&
-        Number.isInteger(entry.line) && Number.isInteger(entry.column),
+        Number.isSafeInteger(entry.line) && entry.line > 0 &&
+        Number.isSafeInteger(entry.column) && entry.column > 0,
     );
     return { root: source.root, page: source.page, template: source.template, site: source.site, entries };
   }
@@ -51,40 +69,47 @@
     return String(text).replace(/\s+/g, " ").trim();
   }
 
-  // Exact text wins; otherwise the longest scalar overlapping a candidate of at
-  // least three characters. Candidates are tried in order; the page file is the fallback.
+  // Only a unique whole scalar is evidence of content. Fragments, duplicate
+  // values and absent matches must not manufacture a source location.
   function findContentEntry(source, candidates) {
     const entries = source.entries.map((entry) => ({ entry, text: normalize(entry.text) }));
     for (const candidate of candidates.map(normalize).filter((text) => text.length > 0)) {
-      const exact = entries.find(({ text }) => text === candidate);
-      if (exact) {
-        return location(exact.entry.file, exact.entry.line, exact.entry.column);
+      const matches = entries.filter(({ text }) => text === candidate);
+      if (matches.length > 1) {
+        return null;
       }
-      let best = null;
-      for (const { entry, text } of entries) {
-        const overlaps = (text.length >= 3 && candidate.includes(text)) ||
-          (candidate.length >= 3 && text.includes(candidate));
-        if (overlaps && (!best || text.length > best.text.length)) {
-          best = { entry, text };
-        }
-      }
-      if (best) {
-        return location(best.entry.file, best.entry.line, best.entry.column);
+      if (matches.length === 1) {
+        const { entry } = matches[0];
+        return location(entry.file, entry.line, entry.column);
       }
     }
-    return location(source.page, 1, 1);
+    return null;
+  }
+
+  // Render-time provenance disambiguates equal labels. Accept only locations
+  // present in this page's YAML index, never an arbitrary element attribute.
+  function contentLocation(source, attribute) {
+    const match = /^(content\/.+):(\d+):(\d+)$/.exec(attribute || "");
+    const entry = match && source.entries.find((entry) =>
+      entry.file === match[1] && entry.line === Number(match[2]) && entry.column === Number(match[3]));
+    return entry ? location(entry.file, entry.line, entry.column) : null;
   }
 
   function location(file, line, column) {
     return { file, line, column };
   }
 
-  // Parse `templates/page.html:12:5`, falling back to the page template.
-  function templateLocation(source, attribute) {
+  // Missing or invalid annotations are unavailable, not the page template.
+  function templateLocation(attribute) {
     const match = /^(templates\/.+):(\d+):(\d+)$/.exec(attribute || "");
-    return match
-      ? location(match[1], Number(match[2]), Number(match[3]))
-      : location(source.template, 1, 1);
+    if (!match) {
+      return null;
+    }
+    const line = Number(match[2]);
+    const column = Number(match[3]);
+    return Number.isSafeInteger(line) && line > 0 && Number.isSafeInteger(column) && column > 0
+      ? location(match[1], line, column)
+      : null;
   }
 
   // Which mapping a click requests; exactly the configured modifier must be held.
@@ -118,11 +143,28 @@
         settings[name] = stored[name];
       }
     }
-    if (stored && isString(stored.editorUrl)) {
+    if (settings.content === settings.template) {
+      settings.content = DEFAULTS.content;
+      settings.template = DEFAULTS.template;
+    }
+    if (stored && isEditorUrl(stored.editorUrl)) {
       settings.editorUrl = stored.editorUrl;
     }
     return settings;
   }
 
-  return { DEFAULTS, MODIFIERS, readSource, normalize, findContentEntry, templateLocation, modifierAction, editorUrl, settingsFrom };
+  return {
+    DEFAULTS,
+    MODIFIERS,
+    readSource,
+    normalize,
+    findContentEntry,
+    contentLocation,
+    templateLocation,
+    modifierAction,
+    editorUrl,
+    settingsFrom,
+    isEditorUrl,
+    validateSettings,
+  };
 });

@@ -10,7 +10,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BROWSER_FILES = ("resolve.js", "content.js", "options.html", "options.js")
-VSCODE_FILES = ("package.json", "extension.js", "lib/lifecycle.js", "lib/open.js", "lib/sites.js", "README.md")
+VSCODE_FILES = ("package.json", "extension.js", "lib/lifecycle.js", "lib/open.js", "lib/sites.js", "lib/language.js", "README.md")
 CONTENT_SCRIPTS = [{
     "matches": ["http://127.0.0.1/*", "http://localhost/*"],
     "js": ["resolve.js", "content.js"],
@@ -25,6 +25,19 @@ EPOCH = (1980, 1, 1, 0, 0, 0)
 
 def cargo_version(root):
     return tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+
+
+def read_source(path):
+    require(path.is_file() and not path.is_symlink(), f"extension source must be a regular file: {path}")
+    return path.read_bytes()
+
+
+def archive_names(version):
+    return sorted((
+        f"regen-dev-inspector-chromium-{version}.zip",
+        f"regen-dev-inspector-firefox-{version}.zip",
+        f"regen-ssg-{version}.vsix",
+    ))
 
 
 def require(condition, message):
@@ -55,6 +68,35 @@ def check_vscode(manifest, version):
     require(manifest.get("main") == "./extension.js", "unexpected VS Code entry point")
     for key in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "bundledDependencies", "scripts"):
         require(key not in manifest, f"VS Code extension must not declare {key}")
+    activation_events = manifest.get("activationEvents", [])
+    for command in ("regen.switchContentLanguage", "regen.compareContentLanguages", "regen.contentLanguageActions"):
+        require(f"onCommand:{command}" in activation_events, f"{command} must activate explicitly")
+    contributes = manifest.get("contributes", {})
+    commands = contributes.get("commands", [])
+    enablement = "editorLangId == yaml && regen.contentLanguageSwitchable"
+    for command_id in ("regen.switchContentLanguage", "regen.compareContentLanguages", "regen.contentLanguageActions"):
+        require(any(
+            command.get("command") == command_id and command.get("enablement") == enablement
+            for command in commands
+        ), f"{command_id} must be restricted to local YAML content")
+    editor_titles = contributes.get("menus", {}).get("editor/title", [])
+    require(any(
+        item.get("command") == "regen.switchContentLanguage" and
+        item.get("when") == enablement
+        for item in editor_titles
+    ), "language switch action must be restricted to local YAML content")
+    require(any(
+        item.get("command") == "regen.compareContentLanguages" and
+        item.get("when") == enablement
+        for item in editor_titles
+    ), "language compare action must be restricted to local YAML content")
+    editor_context = contributes.get("menus", {}).get("editor/context", [])
+    require(any(
+        item.get("command") == "regen.compareContentLanguages" and
+        item.get("when") == enablement
+        for item in editor_context
+    ), "language compare context action must be restricted to local YAML content")
+    require("keybindings" not in contributes, "language actions must not add a default keybinding")
     capabilities = manifest.get("capabilities", {})
     require(capabilities.get("untrustedWorkspaces", {}).get("supported") is False, "untrusted workspaces must be unsupported")
     properties = manifest.get("contributes", {}).get("configuration", {}).get("properties", {})
@@ -67,10 +109,15 @@ def check_sources(directory, allowed):
     for path in sorted(directory.rglob("*.js")):
         if "test" in path.relative_to(directory).parts:
             continue
+        require(path.is_file() and not path.is_symlink(), f"extension source must be a regular file: {path}")
         text = path.read_text(encoding="utf-8")
         for name in REQUIRE.findall(text):
             require(name.startswith(("./", "node:")) or name in allowed, f"{path.name} requires {name}")
         require(not ES_IMPORT.search(text), f"{path.name} uses ES module imports")
+
+
+def read_json(path):
+    return json.loads(read_source(path))
 
 
 def write_zip(path, members):
@@ -125,23 +172,23 @@ def package(output, root=ROOT):
     """Validate every manifest, then write the Chromium, Firefox and VS Code archives."""
     extensions = root / "extensions"
     version = cargo_version(root)
-    license_text = (root / "LICENSE").read_bytes()
+    license_text = read_source(root / "LICENSE")
     browser = extensions / "browser"
     vscode = extensions / "vscode"
     check_sources(browser, set())
     check_sources(vscode, {"vscode"})
-    chromium = json.loads((browser / "manifest.chromium.json").read_text(encoding="utf-8"))
-    firefox = json.loads((browser / "manifest.firefox.json").read_text(encoding="utf-8"))
-    editor = json.loads((vscode / "package.json").read_text(encoding="utf-8"))
+    chromium = read_json(browser / "manifest.chromium.json")
+    firefox = read_json(browser / "manifest.firefox.json")
+    editor = read_json(vscode / "package.json")
     check_browser(chromium, version, firefox=False)
     check_browser(firefox, version, firefox=True)
     check_vscode(editor, version)
     output.mkdir(parents=True, exist_ok=True)
-    shared = {name: (browser / name).read_bytes() for name in BROWSER_FILES} | {"LICENSE": license_text}
+    shared = {name: read_source(browser / name) for name in BROWSER_FILES} | {"LICENSE": license_text}
     archives = {
-        f"regen-dev-inspector-chromium-{version}.zip": shared | {"manifest.json": (browser / "manifest.chromium.json").read_bytes()},
-        f"regen-dev-inspector-firefox-{version}.zip": shared | {"manifest.json": (browser / "manifest.firefox.json").read_bytes()},
-        f"regen-ssg-{version}.vsix": {f"extension/{name}": (vscode / name).read_bytes() for name in VSCODE_FILES}
+        f"regen-dev-inspector-chromium-{version}.zip": shared | {"manifest.json": read_source(browser / "manifest.chromium.json")},
+        f"regen-dev-inspector-firefox-{version}.zip": shared | {"manifest.json": read_source(browser / "manifest.firefox.json")},
+        f"regen-ssg-{version}.vsix": {f"extension/{name}": read_source(vscode / name) for name in VSCODE_FILES}
         | {"extension/LICENSE.txt": license_text, "extension.vsixmanifest": vsix_manifest(editor), "[Content_Types].xml": CONTENT_TYPES},
     }
     for name, members in archives.items():

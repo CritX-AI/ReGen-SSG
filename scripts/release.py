@@ -14,6 +14,7 @@ import tempfile
 import urllib.error
 import urllib.request
 import zipfile
+import package_extensions
 
 from check_cargo import public_path, verify_source_bundle
 from package import ROOT, TARGETS, TOOLCHAIN, archive_tree, json_file, version
@@ -26,6 +27,27 @@ def expected_files(current):
         base = f"regen-{current}-{target}"
         names.extend([base + (".zip" if "windows" in target else ".tar.gz"), base + "-licenses.tar.gz", base + "-dependencies.json"])
     return sorted(names)
+
+def extension_files(current):
+    """Versioned extension archives bound to the exact tested checkout source."""
+    return package_extensions.archive_names(current)
+
+
+def validate_extensions(directory, current):
+    """Regenerate extensions from this checkout and compare every candidate byte."""
+    expected = set(extension_files(current))
+    with tempfile.TemporaryDirectory(prefix="regen-extensions-") as temporary:
+        generated_paths = package_extensions.package(Path(temporary), root=ROOT)
+        generated = {path.name: path.read_bytes() for path in generated_paths}
+    if set(generated) != expected or len(generated) != len(generated_paths):
+        raise RuntimeError("extension packager output has an unexpected version or asset set")
+    for name in sorted(expected):
+        path = directory / name
+        if not path.is_file() or path.is_symlink():
+            raise RuntimeError(f"missing or unsafe extension archive: {name}")
+        if path.read_bytes() != generated[name]:
+            raise RuntimeError(f"extension archive differs from the tested checkout: {name}")
+    return sorted(expected)
 
 
 def example_files(current):
@@ -129,13 +151,14 @@ def candidate_commit(requested):
 
 
 def prepare(directory, current, commit, verify=False):
-    inputs = expected_files(current) + [f"regen-ssg-{current}.crate", "SOURCE.json"]
+    inputs = expected_files(current) + extension_files(current) + [f"regen-ssg-{current}.crate", "SOURCE.json"]
     names = inputs + example_files(current)
     generated = {"DEPENDENCIES.json", "CANDIDATE.json", "SHA256SUMS", "release-notes.txt"}
     present = {path.name for path in directory.iterdir() if path.is_file()}
     required = set(names) | generated if verify else set(inputs)
     if present != required or any(not path.is_file() or path.is_symlink() for path in directory.iterdir()):
         raise RuntimeError(f"release asset set differs: missing={sorted(required - present)}, extra={sorted(present - required)}")
+    validate_extensions(directory, current)
     inventories = validate_packages(directory, current)
     source = verify_source_bundle(directory, commit)
     with tarfile.open(directory / f"regen-ssg-{current}.crate", "r:gz") as archive:
@@ -161,7 +184,7 @@ def prepare(directory, current, commit, verify=False):
             "Each binary archive contains the executable, example, documentation, Cargo.lock, and original third-party license notices.",
             "Separate license archives and dependency inventories are provided for every target.",
             f"Optional regen-example-{current}.zip and regen-example-{current}.tar.gz downloads contain the minimal site and project LICENSE, without a binary.",
-            "The source crate and SOURCE.json retain the inspected Cargo source inventory.",
+            "Versioned Chromium, Firefox and VS Code archives are regenerated from this tested checkout and covered by SHA256SUMS.",
             "Verify downloads with SHA256SUMS; hashes detect changed bytes but are not signatures.",
             "Binaries are not code-signed or notarized; platform loader and security requirements still apply.",
             "A successful runner matrix does not establish bit-identical binaries across compilers or operating systems.", "",
@@ -176,7 +199,7 @@ def prepare(directory, current, commit, verify=False):
                           *[f"- {identity}" for identity in gaps], ""])
         (directory / "release-notes.txt").write_text("\n".join(notes), encoding="utf-8", newline="\n")
         (directory / "SHA256SUMS").write_text(checksums(directory, names + sorted(generated - {"SHA256SUMS"})), encoding="utf-8", newline="\n")
-        print(f"Prepared {current} at {commit}: six native targets, optional examples, inspected crate, inventories and SHA256SUMS; no remote writes")
+        print(f"Prepared {current} at {commit}: six native targets, extensions, optional examples, inspected crate, inventories and SHA256SUMS; no remote writes")
         if os.environ.get("GITHUB_OUTPUT"):
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
                 output.write(f"version={current}\n")

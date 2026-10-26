@@ -29,6 +29,24 @@ function position(value) {
   return number;
 }
 
+// Convert source-map character columns (Unicode scalar values) to VS Code's
+// UTF-16 character offsets, clamping stale positions to the current document.
+function documentPosition(document, line, column) {
+  const row = Math.min(Math.max(line, 1), document.lineCount) - 1;
+  const sourceColumn = Math.max(column, 1) - 1;
+  const text = document.lineAt(row).text;
+  let scalar = 0;
+  let character = 0;
+  for (const codePoint of text) {
+    if (scalar >= sourceColumn) {
+      break;
+    }
+    scalar += 1;
+    character += codePoint.length;
+  }
+  return { line: row, character };
+}
+
 // Returns `{ path, line, column }` or throws an Error naming the rejected input.
 function resolveOpenRequest(query, knownRoots, fileSystem = fs) {
   const parameters = new URLSearchParams(query);
@@ -72,4 +90,55 @@ function resolveOpenRequest(query, knownRoots, fileSystem = fs) {
   return { path: target, line: position(parameters.get("line")), column: position(parameters.get("column")) };
 }
 
-module.exports = { resolveOpenRequest };
+function contentPathInfo(relativePath) {
+  const segments = relativePath.split("/");
+  if (
+    segments.length < 3 ||
+    segments.some((segment) => segment === "" || segment === "." || segment === "..") ||
+    segments[0] !== "content" ||
+    segments[1] === ""
+  ) {
+    throw new Error("file must be a ReGen YAML content file");
+  }
+  const localePath = segments.slice(2);
+  const isSite = localePath.length === 1 && localePath[0] === "site.yaml";
+  const isPage = localePath.length >= 2 && localePath[0] === "pages" &&
+    localePath[localePath.length - 1].endsWith(".yaml");
+  if (!isSite && !isPage) {
+    throw new Error("file must be content/<language>/site.yaml or content/<language>/pages/**/*.yaml");
+  }
+  return { language: segments[1], localePath: localePath.join("/") };
+}
+
+function resolveContentRequest(root, relativePath, knownRoots, fileSystem = fs) {
+  const info = contentPathInfo(relativePath);
+  const request = resolveOpenRequest(
+    new URLSearchParams({ root, file: relativePath }).toString(),
+    knownRoots,
+    fileSystem,
+  );
+  const lexical = path.resolve(root, ...relativePath.split("/"));
+  if (!samePath(request.path, lexical)) {
+    throw new Error("symlinked ReGen content files are not allowed");
+  }
+  return { root, path: request.path, relativePath, language: info.language, localePath: info.localePath };
+}
+
+function resolveContentDocument(filePath, knownRoots, fileSystem = fs) {
+  let rejected;
+  for (const root of knownRoots) {
+    const relative = path.relative(root, filePath);
+    if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+      continue;
+    }
+    const relativePath = relative.split(path.sep).join("/");
+    try {
+      return resolveContentRequest(root, relativePath, knownRoots, fileSystem);
+    } catch (error) {
+      rejected = error;
+    }
+  }
+  throw rejected || new Error("file is not a local ReGen YAML content file");
+}
+
+module.exports = { resolveOpenRequest, documentPosition, resolveContentDocument, resolveContentRequest, contentPathInfo };

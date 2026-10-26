@@ -1,7 +1,7 @@
 {
   "name": "regen-ssg",
   "displayName": "ReGen",
-  "description": "Run the ReGen live-editing dev server and open content and templates clicked in the browser.",
+  "description": "Run ReGen live editing, open sources clicked in the browser, and switch or compare the same YAML element between content languages.",
   "version": "1.3.0",
   "publisher": "critx",
   "license": "WTFPL",
@@ -10,7 +10,7 @@
   "engines": {"vscode": "^1.90.0"},
   "categories": ["Other"],
   "main": "./extension.js",
-  "activationEvents": ["workspaceContains:**/regen.toml", "onUri"],
+  "activationEvents": ["workspaceContains:**/regen.toml", "onUri", "onCommand:regen.switchContentLanguage", "onCommand:regen.compareContentLanguages", "onCommand:regen.contentLanguageActions"],
   "capabilities": {
     "untrustedWorkspaces": {"supported": false, "description": "Starting regen dev runs executables and opens site files."},
     "virtualWorkspaces": false
@@ -19,12 +19,36 @@
     "commands": [
       {"command": "regen.startDevServer", "title": "Start Dev Server", "category": "ReGen"},
       {"command": "regen.stopDevServer", "title": "Stop Dev Server", "category": "ReGen"},
-      {"command": "regen.openInBrowser", "title": "Open Dev Site in Browser", "category": "ReGen"}
+      {"command": "regen.openInBrowser", "title": "Open Dev Site in Browser", "category": "ReGen"},
+      {"command": "regen.switchContentLanguage", "title": "Switch Content Language", "category": "ReGen", "icon": "$(globe)", "enablement": "editorLangId == yaml && regen.contentLanguageSwitchable"},
+      {"command": "regen.compareContentLanguages", "title": "Compare Content Languages", "category": "ReGen", "icon": "$(split-horizontal)", "enablement": "editorLangId == yaml && regen.contentLanguageSwitchable"},
+      {"command": "regen.contentLanguageActions", "title": "Content Language Actions", "category": "ReGen", "icon": "$(globe)", "enablement": "editorLangId == yaml && regen.contentLanguageSwitchable"}
     ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "regen.switchContentLanguage",
+          "when": "editorLangId == yaml && regen.contentLanguageSwitchable",
+          "group": "navigation@50"
+        },
+        {
+          "command": "regen.compareContentLanguages",
+          "when": "editorLangId == yaml && regen.contentLanguageSwitchable",
+          "group": "navigation@51"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "regen.compareContentLanguages",
+          "when": "editorLangId == yaml && regen.contentLanguageSwitchable",
+          "group": "navigation@51"
+        }
+      ]
+    },
     "configuration": {
       "title": "ReGen",
       "properties": {
-        "regen.executable": {"type": "string", "default": "regen", "scope": "machine", "description": "regen executable used for `regen dev`. User or machine settings only."},
+        "regen.executable": {"type": "string", "default": "regen", "scope": "machine", "description": "regen executable used for `regen dev` and read-only `regen source-map`. User or machine settings only."},
         "regen.caddyExecutable": {"type": "string", "default": "caddy", "scope": "machine", "description": "Caddy executable passed to `regen dev --caddy`. User or machine settings only."},
         "regen.port": {"type": "integer", "default": 8000, "minimum": 1, "maximum": 65535, "description": "Loopback port for the dev server."},
         "regen.profile": {"type": "string", "default": "dev", "description": "Build profile for dev output."}

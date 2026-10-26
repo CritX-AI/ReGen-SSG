@@ -4,7 +4,8 @@
 //! own filter arguments, which does nothing. Invoked as `run`, it accepts the exact `run --config FILE --adapter caddyfile` invocation, reads the
 //! port from the generated Caddyfile and accepts loopback connections until it is
 //! killed. A `fake-caddy-mode` file beside the Caddyfile selects failure modes:
-//! `exit` exits immediately with status 3; `silent` never listens.
+//! `exit` exits immediately with status 3; `exit-after-serving` accepts the
+//! startup probe and then exits; `silent` never listens.
 
 use std::net::TcpListener;
 use std::path::Path;
@@ -39,6 +40,11 @@ fn main() {
         std::fs::read_to_string(config.with_file_name("fake-caddy-mode")).unwrap_or_default();
     match mode.trim() {
         "exit" => std::process::exit(3),
+        "exit-after-serving" => {
+            let listener = TcpListener::bind(("127.0.0.1", port)).expect("bind the dev port");
+            let _ = listener.incoming().next();
+            std::process::exit(3);
+        }
         "silent" => loop {
             std::thread::sleep(Duration::from_secs(60));
         },

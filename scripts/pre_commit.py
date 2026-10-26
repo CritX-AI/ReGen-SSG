@@ -4,8 +4,9 @@
 The installed hook executes the staged checker and verifies an exact index snapshot,
 not unstaged fixes. It never commits, pushes, uploads or claims hosted CI success.
 Requires the pinned Rust toolchain with rustfmt, Clippy and llvm-tools-preview,
-cargo-llvm-cov 0.9.1, strace, and rootless Podman (preferred) or Docker.
-Cargo dependencies must already be fetched; the container runtime must be usable.
+cargo-llvm-cov 0.9.1, Node.js 22+, Caddy 2, strace, and rootless Podman
+(preferred) or Docker. Cargo dependencies must already be fetched; the container
+runtime must be usable.
 """
 
 import argparse
@@ -42,6 +43,11 @@ def export_tree(root, tree, destination):
             raise RuntimeError(f"staged symlink or submodule is not a self-contained input: {name}")
         if path.is_absolute() or path.as_posix() != name or any(part in {"..", ".git"} for part in path.parts) or "\\" in name:
             raise RuntimeError(f"unsafe staged path: {name}")
+        if any(part.casefold() in {
+            ".impeccable", ".impeccable-live", ".impeccable-live.json", ".omp", ".maintainer",
+            ".regen-dev", ".regen-stage", ".regen-previous", "product.md", "design.md",
+        } for part in path.parts):
+            raise RuntimeError(f"private design, assistant, or dev runtime state in staged source: {name}")
         output = destination / name
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_bytes(git(root, "cat-file", "blob", blob))
@@ -56,12 +62,19 @@ def require_same_index(root, tree):
 def prerequisites():
     if sys.platform != "linux":
         raise RuntimeError("this local gate requires Linux; the six-platform matrix still runs on GitHub")
-    for command in ("cargo", "rustc", "cargo-llvm-cov", "strace"):
+    for command in ("cargo", "rustc", "cargo-llvm-cov", "strace", "node", "caddy"):
         if not shutil.which(command):
             raise RuntimeError(f"missing {command}; install the CI prerequisites before committing")
-    version = subprocess.check_output(["cargo-llvm-cov", "llvm-cov", "--version"], text=True).strip()
-    if version != "cargo-llvm-cov 0.9.1":
+    coverage_version = subprocess.check_output(["cargo-llvm-cov", "llvm-cov", "--version"], text=True).strip()
+    if coverage_version != "cargo-llvm-cov 0.9.1":
         raise RuntimeError("pre-commit requires cargo-llvm-cov 0.9.1, matching build.yml")
+    node_version = subprocess.check_output(["node", "--version"], text=True).strip().removeprefix("v")
+    major = node_version.split(".", 1)[0]
+    if not major.isdigit() or int(major) < 22:
+        raise RuntimeError("pre-commit requires Node.js 22 or newer for extension tests")
+    caddy_version = subprocess.check_output(["caddy", "version"], text=True).strip()
+    if not caddy_version.startswith("v2."):
+        raise RuntimeError("pre-commit requires Caddy 2 for the real dev smoke")
 
 
 def verify(source, work, cache):
@@ -85,6 +98,8 @@ def verify(source, work, cache):
     run(*cargo, "test", "--frozen", "--all-targets")
     run(sys.executable, "scripts/check_features.py")
     run(sys.executable, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py")
+    run("node", "--test", "extensions/**/*.test.js")
+    run(sys.executable, "scripts/package_extensions.py", "--output", work / "extensions")
     report = work / "rust.json"
     run(*cargo, "llvm-cov", "clean", "--workspace", "--frozen")
     run(*cargo, "llvm-cov", "--release", "--frozen", "--all-targets", "--all-features", "--no-report", "--", "--include-ignored")
@@ -99,6 +114,10 @@ def verify(source, work, cache):
     run(*cargo, "build", "--release", "--frozen", "--bin", "regen", "--example", "build_docs")
     binary = cache / "release" / "regen"
     run(sys.executable, "scripts/smoke.py", "--binary", binary, "--target", target)
+    caddy = shutil.which("caddy")
+    if not caddy:
+        raise RuntimeError("Caddy 2 disappeared before the required real dev smoke")
+    run(sys.executable, "scripts/dev_smoke.py", "--binary", binary, "--caddy", caddy)
     docs = [work / "docs-primary", work / "docs-comparison"]
     for output in docs:
         run(cache / "release/examples/build_docs", "--base-url", "https://regen.critx.ai/", "--output", output)

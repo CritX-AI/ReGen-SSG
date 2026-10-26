@@ -556,12 +556,19 @@ class CandidateBytes(unittest.TestCase):
         self.enterContext(patch.object(release.subprocess, "run", side_effect=AssertionError("unexpected process")))
         self.enterContext(patch.object(release.subprocess, "check_output", side_effect=AssertionError("unexpected process")))
         self.enterContext(patch.object(release.urllib.request, "urlopen", side_effect=AssertionError("unexpected network")))
+        self.extension_assets = {
+            name: f"fixture extension archive: {name}\n".encode()
+            for name in release.extension_files("1.0.0")
+        }
+        for name, data in self.extension_assets.items():
+            (self.bundle.output / name).write_bytes(data)
+        self.enterContext(patch.object(release.package_extensions, "package", side_effect=self._package_extensions))
         self.inventories = []
         for target in release.TARGETS:
             base = f"regen-1.0.0-{target}"
             inventory = {"format": 1, "package": "regen-ssg", "version": "1.0.0", "target": target,
                          "packages": [{"name": "dependency", "version": "1.0.0", "notices": ["dependency/LICENSE"]}],
-                         "rust": {"version": "1.98.1", "notices": ["rust/LICENSE"]}}
+                         "rust": {"version": "1.99.1", "notices": ["rust/LICENSE"]}}
             self.inventories.append(inventory)
             notices = {"licenses/inventory.json": json.dumps(inventory).encode(),
                        "licenses/dependency/LICENSE": b"Dependency license\n", "licenses/rust/LICENSE": b"Rust license\n"}
@@ -576,11 +583,21 @@ class CandidateBytes(unittest.TestCase):
             write_tar(self.bundle.output / f"{base}-licenses.tar.gz", [(f"{base}-licenses/{name}", data) for name, data in notices.items()])
             (self.bundle.output / f"{base}-dependencies.json").write_text(json.dumps(inventory), encoding="utf-8")
 
+    def _package_extensions(self, output, root):
+        output.mkdir(parents=True, exist_ok=True)
+        paths = []
+        for name, data in self.extension_assets.items():
+            path = output / name
+            path.write_bytes(data)
+            paths.append(path)
+        return sorted(paths)
+
+
     def snapshot(self):
         return {path.name: path.read_bytes() for path in self.bundle.output.iterdir()}
 
     def test_preparation_retains_exact_inputs_and_verification_is_read_only(self):
-        for name in ("dist/index.html", ".regen-stage/state", ".regen-previous/state", "private/secret", ".maintainer/notes"):
+        for name in ("dist/index.html", ".regen-dev/control/state.json", ".regen-stage/state", ".regen-previous/state", "private/secret", ".maintainer/notes"):
             path = self.bundle.root / "examples/minimal" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"not a reviewed source")
@@ -589,10 +606,11 @@ class CandidateBytes(unittest.TestCase):
         self.assertEqual(candidate["crate_sha256"], hashlib.sha256(before[self.bundle.crate.name]).hexdigest())
         after = self.snapshot()
         self.assertEqual({name: after[name] for name in before}, before)
-        self.assertEqual(set(after) - set(before), {
-            "DEPENDENCIES.json", "CANDIDATE.json", "SHA256SUMS", "release-notes.txt",
-            "regen-example-1.0.0.tar.gz", "regen-example-1.0.0.zip",
-        })
+        self.assertEqual(
+            set(after) - set(before),
+            {"DEPENDENCIES.json", "CANDIDATE.json", "SHA256SUMS", "release-notes.txt",
+             "regen-example-1.0.0.tar.gz", "regen-example-1.0.0.zip"},
+        )
         self.assertEqual(json.loads(after["DEPENDENCIES.json"])["targets"], self.inventories)
         recorded = dict(line.split("  ", 1)[::-1] for line in after["SHA256SUMS"].decode().splitlines())
         self.assertEqual(recorded, {name: hashlib.sha256(data).hexdigest() for name, data in after.items() if name != "SHA256SUMS"})
@@ -610,6 +628,38 @@ class CandidateBytes(unittest.TestCase):
         }
         for name in ("regen-example-1.0.0.tar.gz", "regen-example-1.0.0.zip"):
             self.assertEqual(release.archive_files(self.bundle.output / name), expected)
+
+    def test_extension_archives_are_source_bound_and_required(self):
+        release.prepare(self.bundle.output, "1.0.0", self.bundle.commit)
+        name, original = next(iter(self.extension_assets.items()))
+        path = self.bundle.output / name
+        path.write_bytes(original + b"tampered\n")
+        self.rehash()
+        before = self.snapshot()
+        with self.assertRaisesRegex(RuntimeError, "extension archive"):
+            release.prepare(self.bundle.output, "1.0.0", self.bundle.commit, verify=True)
+        self.assertEqual(self.snapshot(), before)
+
+        path.write_bytes(original)
+        self.rehash()
+        path.unlink()
+        self.rehash()
+        before = self.snapshot()
+        with self.assertRaisesRegex(RuntimeError, "asset set"):
+            release.prepare(self.bundle.output, "1.0.0", self.bundle.commit, verify=True)
+        self.assertEqual(self.snapshot(), before)
+
+        path.write_bytes(original)
+        self.rehash()
+        path.unlink()
+        renamed = self.bundle.output / name.replace("1.0.0", "1.0.1")
+        renamed.write_bytes(original)
+        self.rehash()
+        before = self.snapshot()
+        with self.assertRaisesRegex(RuntimeError, "asset set"):
+            release.prepare(self.bundle.output, "1.0.0", self.bundle.commit, verify=True)
+        self.assertEqual(self.snapshot(), before)
+
 
     def rehash(self):
         files = self.snapshot()

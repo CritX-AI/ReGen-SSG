@@ -13,12 +13,14 @@ import tempfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLCHAIN = "1.98.1"
+TOOLCHAIN = "1.99.1"
 GENERATED = {"Cargo.toml.orig", ".cargo_vcs_info.json"}
 FORBIDDEN = {
-    ".cargo", ".git", ".github", ".regen-stage", ".regen-previous",
+    ".cargo", ".git", ".github", ".regen-dev", ".regen-stage", ".regen-previous",
     "__pycache__", "dist", "review", "node_modules", "private", "release-artifacts",
     "target", "website-data", "website_data",
+    ".impeccable", ".impeccable-live", ".impeccable-live.json", ".omp", ".maintainer",
+    "product.md", "design.md",
 }
 
 

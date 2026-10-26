@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run from your site's root, beside regen.toml and wrangler.jsonc.
-# Prerequisites: rustup, a native linker, Node.js 22+, and npm.
+# Prerequisites: rustup, a native linker, Node.js 22+ (CI tests 24.22.1), and npm.
 # Once locally: sh cloudflare-workers.sh setup
 # Commit package.json and package-lock.json before using install in CI.
 # CI: install -> build -> dry-run; deploy only in an authorized publishing job.
@@ -11,11 +11,11 @@ set -eu
 
 case "${1:-}" in
   setup)
-    npm install --save-dev --save-exact wrangler@4.129.0
+    npm install --save-dev --save-exact wrangler@4.152.0
     ;;
   install)
-    rustup toolchain install 1.98.1 --profile minimal
-    cargo +1.98.1 install regen-ssg --version 1.3.0 --locked
+    rustup toolchain install 1.99.1 --profile minimal
+    cargo +1.99.1 install regen-ssg --version 1.3.0 --locked
     npm ci
     ;;
   build)

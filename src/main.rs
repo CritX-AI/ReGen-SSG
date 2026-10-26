@@ -3,8 +3,10 @@
 //! Argument parsing and human-facing success/error reporting belong here; site
 //! validation and output recovery remain shared with library callers.
 
+use anyhow::Context as _;
 use clap::{Parser, Subcommand};
 use std::ffi::OsString;
+use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -74,6 +76,12 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Index one current YAML buffer from stdin for editor language navigation.
+    SourceMap {
+        /// Directory containing regen.toml and configured languages.
+        #[arg(long)]
+        site: PathBuf,
+    },
 }
 
 fn main() {
@@ -122,6 +130,7 @@ fn main() {
             control_stdin,
             json,
         ),
+        Command::SourceMap { site } => source_map(site),
     };
     if let Err(error) = result {
         eprintln!("error: {error:#}");
@@ -138,6 +147,20 @@ fn build(site: PathBuf, options: &regen::BuildOptions<'_>) -> anyhow::Result<()>
         summary.assets,
         summary.output.display()
     );
+    Ok(())
+}
+
+fn source_map(site: PathBuf) -> anyhow::Result<()> {
+    let mut source = String::new();
+    io::stdin()
+        .lock()
+        .take(regen::SOURCE_TEXT_LIMIT + 1)
+        .read_to_string(&mut source)
+        .context("cannot read UTF-8 YAML from stdin")?;
+    let index = regen::index_source(&site, &source)?;
+    let mut output = io::stdout().lock();
+    serde_json::to_writer(&mut output, &index).context("cannot write source-map JSON")?;
+    writeln!(output).context("cannot finish source-map JSON")?;
     Ok(())
 }
 
@@ -175,7 +198,9 @@ fn dev(
                 serde_json::json!({"event": "built", "generation": generation, "pages": summary.pages}),
             ),
             regen::DevEvent::Failed { generation, error } => (
-                format!("Build {generation} failed; keeping the last good output: {error:#}"),
+                format!(
+                    "Build {generation} failed; leaving any last good output unchanged: {error:#}"
+                ),
                 serde_json::json!({"event": "failed", "generation": generation, "error": format!("{error:#}")}),
             ),
             regen::DevEvent::Serving { url } => (

@@ -102,7 +102,7 @@ pub enum DevEvent<'a> {
         /// Counts and destination of the installed dev output.
         summary: &'a BuildSummary,
     },
-    /// A dev build failed; the previous dev output stays installed.
+    /// A failed dev build leaves any installed output unchanged.
     Failed {
         /// Build attempt number shared with the live-reload state.
         generation: u64,
@@ -149,21 +149,36 @@ pub fn serve_dev(
     reject_symlinks(root)?;
     let root = fs::canonicalize(root).context("site directory does not exist")?;
     let control = root.join(DEV_DIRECTORY).join("control");
+    // Inspect every control path before creating directories or replacing files.
+    // As with normal builds, the caller must keep the tree stable during access.
+    for directory in [
+        control.parent().expect("control has a parent"),
+        control.as_path(),
+    ] {
+        ensure!(
+            reject_symlinks(directory)?.is_none_or(|metadata| metadata.is_dir()),
+            "not a directory: {}",
+            directory.display()
+        );
+    }
+    for name in ["client.js", "state.json.partial", "state.json", "Caddyfile"] {
+        check_control_file(&control.join(name))?;
+    }
     fs::create_dir_all(&control).context("cannot create .regen-dev/control")?;
     fs::write(control.join("client.js"), CLIENT).context("cannot write the dev client")?;
     let url = format!("http://127.0.0.1:{}", options.port);
     let mut generation = 0;
     let mut built = fingerprint(&root);
-    rebuild(&root, &control, options, &url, &mut generation, events)?;
-    let mut server = match options.caddy {
-        Some(program) => {
+    let initial_build = rebuild(&root, &control, options, &url, &mut generation, events)?;
+    let mut server = match (initial_build, options.caddy) {
+        (true, Some(program)) => {
             let caddy = Caddy::start(program, &root, &control, options)?;
             events(DevEvent::Serving {
                 url: &format!("{url}/"),
             });
             Some(caddy)
         }
-        None => None,
+        _ => None,
     };
     while !stop.load(Ordering::SeqCst) {
         if let Some(caddy) = &mut server {
@@ -173,9 +188,28 @@ pub fn serve_dev(
         let current = fingerprint(&root);
         if current != built {
             built = current;
-            rebuild(&root, &control, options, &url, &mut generation, events)?;
+            let successful = rebuild(&root, &control, options, &url, &mut generation, events)?;
+            if successful
+                && server.is_none()
+                && let Some(program) = options.caddy
+            {
+                let caddy = Caddy::start(program, &root, &control, options)?;
+                events(DevEvent::Serving {
+                    url: &format!("{url}/"),
+                });
+                server = Some(caddy);
+            }
         }
     }
+    Ok(())
+}
+
+fn check_control_file(path: &Path) -> Result<()> {
+    ensure!(
+        reject_symlinks(path)?.is_none_or(|metadata| metadata.is_file()),
+        "not a regular control file: {}",
+        path.display()
+    );
     Ok(())
 }
 
@@ -186,7 +220,7 @@ fn rebuild(
     url: &str,
     generation: &mut u64,
     events: &mut dyn FnMut(DevEvent<'_>),
-) -> Result<()> {
+) -> Result<bool> {
     *generation += 1;
     let result = crate::build_dev(root, &options.build, url, &display_root(root));
     let error = result.as_ref().err().map(|error| format!("{error:#}"));
@@ -200,8 +234,11 @@ fn rebuild(
     bytes.push(b'\n');
     // Replace atomically so Caddy never serves a partially written state.
     let partial = control.join("state.json.partial");
+    let destination = control.join("state.json");
+    check_control_file(&partial)?;
+    check_control_file(&destination)?;
     fs::write(&partial, bytes).context("cannot write dev state")?;
-    fs::rename(&partial, control.join("state.json")).context("cannot replace dev state")?;
+    fs::rename(&partial, &destination).context("cannot replace dev state")?;
     match &result {
         Ok(summary) => events(DevEvent::Built {
             generation: *generation,
@@ -212,7 +249,7 @@ fn rebuild(
             error,
         }),
     }
-    Ok(())
+    Ok(result.is_ok())
 }
 
 /// Sorted path, size and modification time of every watched input.
@@ -272,6 +309,7 @@ impl Caddy {
                 .with_context(|| format!("127.0.0.1:{port} is unavailable"))?,
         );
         let config = control.join("Caddyfile");
+        check_control_file(&config)?;
         fs::write(&config, caddyfile(&root.join(DEV_OUTPUT), control, port)?)
             .context("cannot write the Caddyfile")?;
         let child = Command::new(program)

@@ -102,7 +102,7 @@ def main():
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     if args.target:
-        details = subprocess.check_output(["rustc", "+1.98.1", "-vV"], text=True)
+        details = subprocess.check_output(["rustc", "+1.99.1", "-vV"], text=True)
         if f"host: {args.target}" not in details.splitlines():
             raise RuntimeError("Rust host differs from the native matrix target")
     version = subprocess.check_output([str(binary), "--version"], text=True).strip()

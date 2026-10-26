@@ -15,6 +15,7 @@ mod files;
 mod hooks;
 #[cfg(feature = "minify-html")]
 mod html;
+mod navigation;
 mod source_map;
 #[cfg(test)]
 #[path = "../tests/common/mod.rs"]
@@ -28,6 +29,10 @@ use content::{Content, route};
 pub use content::{PageInput, PageParser, ParsedPage};
 pub use dev::{DevEvent, DevOptions, serve_dev};
 use files::{PathCases, Transaction, files, output_file, read_text, reject_symlinks, write_output};
+pub use navigation::{
+    NodeKind, PathSegment, Position, SOURCE_TEXT_LIMIT, SourceIndex, SourceLanguage, SourceNode,
+    index_source,
+};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -233,9 +238,15 @@ fn build_site(
     parser: Option<&dyn PageParser>,
     dev_root: Option<&str>,
 ) -> Result<BuildSummary> {
-    let mut content = match parser {
-        Some(parser) => Content::load_with_parser(root, config, Some(parser))?,
-        None => Content::load(root, config)?,
+    let (mut content, dev_sources) = if dev_root.is_some() {
+        let (content, sources) = Content::load_dev(root, config)?;
+        (content, Some(sources))
+    } else {
+        let content = match parser {
+            Some(parser) => Content::load_with_parser(root, config, Some(parser))?,
+            None => Content::load(root, config)?,
+        };
+        (content, None)
     };
     let template_root = root.join("templates");
     let mut templates = Vec::new();
@@ -260,7 +271,11 @@ fn build_site(
         };
         templates.push((name, text));
     }
+    let content_registry = dev_root.map(|_| source_map::new_content_registry());
     let mut tera = tera_engine();
+    if let Some(handle) = content_registry.as_ref() {
+        source_map::register_content_helper(&mut tera, handle.clone());
+    }
     tera.add_raw_templates(templates)
         .map_err(|error| anyhow::anyhow!("cannot load templates: {error}"))?;
     let public_root = root.join("public");
@@ -291,8 +306,16 @@ fn build_site(
         let localized = &content.localized[&language.code];
         let site_file = format!("content/{}/site.yaml", language.code);
         let site_entries = match dev_root {
-            Some(_) => source_map::index_yaml(&site_file, &read_text(&root.join(&site_file))?)?,
-            None => Vec::new(),
+            Some(_) => {
+                let sources = dev_sources
+                    .as_ref()
+                    .expect("dev builds retain the indexed YAML sources they parsed");
+                sources
+                    .get(&site_file)
+                    .expect("content loading retained every locale site.yaml")
+                    .as_slice()
+            }
+            None => &[],
         };
         let navigation: Vec<_> = localized
             .pages
@@ -341,26 +364,47 @@ fn build_site(
             context.insert("current_path", &format!("{}{path}", config.base_path));
             context.insert("canonical_url", &url);
             context.insert("alternates", &alternates);
+            let page_file = format!("content/{}", page.source);
+            let page_entries = match dev_root {
+                Some(_) => {
+                    let sources = dev_sources
+                        .as_ref()
+                        .expect("dev builds retain the indexed YAML sources they parsed");
+                    sources
+                        .get(&page_file)
+                        .expect("content loading retained every YAML page source")
+                        .as_slice()
+                }
+                None => &[],
+            };
+            if let Some(handle) = content_registry.as_ref() {
+                source_map::update_content_registry(
+                    handle,
+                    context
+                        .get("site")
+                        .expect("render contexts always contain the current site"),
+                    context
+                        .get("page")
+                        .expect("render contexts always contain the current page"),
+                    site_entries,
+                    page_entries,
+                );
+            }
             let html = tera.render(&page.template, &context).map_err(|error| {
                 anyhow::anyhow!("cannot render {} page {id}: {error}", language.code)
             })?;
             let html = match dev_root {
-                Some(display_root) => {
-                    let page_file = format!("content/{}", page.source);
-                    let page_entries =
-                        source_map::index_yaml(&page_file, &read_text(&root.join(&page_file))?)?;
-                    source_map::inject(
-                        &html,
-                        &source_map::PageSource {
-                            format: 1,
-                            root: display_root,
-                            page: page_file,
-                            template: format!("templates/{}", page.template),
-                            site: site_file.clone(),
-                            entries: page_entries.iter().chain(&site_entries).collect(),
-                        },
-                    )
-                }
+                Some(display_root) => source_map::inject(
+                    &html,
+                    &source_map::PageSource {
+                        format: 1,
+                        root: display_root,
+                        page: page_file,
+                        template: format!("templates/{}", page.template),
+                        site: site_file.clone(),
+                        entries: page_entries.iter().chain(site_entries.iter()).collect(),
+                    },
+                ),
                 None => html,
             };
             let relative = format!("{}index.html", path.trim_start_matches('/'));
@@ -528,6 +572,16 @@ struct Manifest<'a> {
     files: BTreeMap<String, FileDigest>,
 }
 
+fn sha256_hex(digest: Sha256) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(64);
+    for byte in digest.finalize() {
+        output.push(char::from(HEX[usize::from(byte >> 4)]));
+        output.push(char::from(HEX[usize::from(byte & 15)]));
+    }
+    output
+}
+
 fn file_digest(mut input: impl Read, buffer: &mut [u8]) -> std::io::Result<FileDigest> {
     let mut digest = Sha256::new();
     let mut bytes = 0_u64;
@@ -540,7 +594,7 @@ fn file_digest(mut input: impl Read, buffer: &mut [u8]) -> std::io::Result<FileD
         digest.update(&buffer[..count]);
     }
     Ok(FileDigest {
-        sha256: format!("{:x}", digest.finalize()),
+        sha256: sha256_hex(digest),
         bytes,
     })
 }

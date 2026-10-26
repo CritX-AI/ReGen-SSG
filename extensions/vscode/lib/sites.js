@@ -21,7 +21,11 @@ function findSiteRoots(folders, maxDepth = 3, fileSystem = fs) {
         }
         for (const entry of entries) {
           if (entry.isFile() && entry.name === "regen.toml") {
-            roots.add(fileSystem.realpathSync.native(directory));
+            try {
+              roots.add(fileSystem.realpathSync.native(directory));
+            } catch (_) {
+              // The directory may disappear while a workspace is scanned.
+            }
           } else if (entry.isDirectory() && !SKIPPED.has(entry.name)) {
             next.push(path.join(directory, entry.name));
           }

@@ -12,8 +12,9 @@ use common::tempdir;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use tempfile::TempDir;
 use walkdir::WalkDir;
 
@@ -52,6 +53,37 @@ fn fixture() -> TempDir {
         .unwrap();
     }
     temp
+}
+
+fn dev_event(site: &Path, profile: &str) -> serde_json::Value {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_regen"))
+        .args([
+            "dev",
+            "--no-serve",
+            "--control-stdin",
+            "--json",
+            "--profile",
+            profile,
+            "--site",
+        ])
+        .arg(site)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdout = std::io::BufReader::new(child.stdout.take().unwrap());
+    let mut line = String::new();
+    assert_ne!(
+        stdout.read_line(&mut line).unwrap(),
+        0,
+        "regen dev closed stdout"
+    );
+    let event = serde_json::from_str(&line).unwrap();
+    child.stdin.as_mut().unwrap().write_all(b"quit\n").unwrap();
+    drop(stdout);
+    assert!(child.wait().unwrap().success());
+    event
 }
 
 /// Capture relative file names and bytes, ignoring timestamps and traversal order.
@@ -1039,12 +1071,22 @@ fn unoptimized_code_comments_and_binary_assets_are_preserved() {
     let expected: serde_json::Map<String, serde_json::Value> = files
         .into_iter()
         .map(|(path, bytes)| {
+            let hash: String = Sha256::digest(&bytes)
+                .iter()
+                .flat_map(|byte| {
+                    const HEX: &[u8; 16] = b"0123456789abcdef";
+                    [
+                        char::from(HEX[usize::from(byte >> 4)]),
+                        char::from(HEX[usize::from(byte & 15)]),
+                    ]
+                })
+                .collect();
             (
                 path.to_str()
                     .unwrap()
                     .replace(std::path::MAIN_SEPARATOR, "/"),
                 serde_json::json!({
-                    "sha256": format!("{:x}", Sha256::digest(&bytes)),
+                    "sha256": hash,
                     "bytes": bytes.len(),
                 }),
             )
@@ -1279,6 +1321,15 @@ fn yaml_schema_and_tag_errors_do_not_replace_output_or_read_external_content() {
     }
     fs::write(&page, &original).unwrap();
 
+    for invalid in [
+        "data:\n  café: first\n  café: second\n",
+        "data:\n  東京: first\n  \"東京\": second\n",
+        "data: !unsupported literal\n",
+    ] {
+        fs::write(site.path().join("content/en/site.yaml"), invalid).unwrap();
+        assert_rejected_without_replacement(site.path(), &previous);
+    }
+
     let outside = tempdir();
     let secret = outside.path().join("secret.yaml");
     fs::write(&secret, "secret: must not be included\n").unwrap();
@@ -1344,6 +1395,37 @@ fn missing_nonregular_and_invalid_utf8_configuration_preserve_output() {
     fs::remove_dir(&config).unwrap();
     fs::write(&config, [0xff]).unwrap();
     assert_rejected_without_replacement(site.path(), &previous);
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_site_yaml_preserves_the_installed_site() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let site = fixture();
+    regen::build(site.path()).unwrap();
+    let previous = snapshot(&site.path().join("dist"));
+    let path = site.path().join("content/en/site.yaml");
+    let original = fs::read(&path).unwrap();
+    let permissions = fs::metadata(&path).unwrap().permissions().mode();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+
+    // Privileged runners bypass mode bits; use an invalid UTF-8 document there
+    // to retain a real read failure rather than silently accepting the fixture.
+    let permission_denied = fs::read_to_string(&path).is_err();
+    if !permission_denied {
+        fs::set_permissions(&path, fs::Permissions::from_mode(permissions)).unwrap();
+        fs::write(&path, [0xff]).unwrap();
+    }
+    let result = regen::build(site.path());
+    fs::set_permissions(&path, fs::Permissions::from_mode(permissions)).unwrap();
+    if !permission_denied {
+        fs::write(&path, original).unwrap();
+    }
+
+    assert!(result.is_err());
+    assert_eq!(previous, snapshot(&site.path().join("dist")));
+    assert!(!site.path().join(".regen-stage").exists());
 }
 
 #[test]
@@ -1849,6 +1931,72 @@ fn development_build_is_unminified_review_output_and_preserves_release() {
     )
     .unwrap();
     assert_eq!(first, snapshot(&review));
+}
+
+#[test]
+fn invalid_initial_dev_config_and_profile_preserve_last_good_output() {
+    let site = fixture();
+    let config_path = site.path().join("regen.toml");
+    let original_config = fs::read_to_string(&config_path).unwrap();
+    let built = dev_event(site.path(), "dev");
+    assert_eq!(built["event"], "built");
+    let output = site.path().join(".regen-dev/output");
+    let previous = snapshot(&output);
+
+    fs::write(&config_path, "[site\n").unwrap();
+    let failed = dev_event(site.path(), "dev");
+    assert_eq!(failed["event"], "failed");
+    assert!(
+        failed["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("regen.toml"))
+    );
+    assert_eq!(previous, snapshot(&output));
+
+    fs::write(&config_path, original_config).unwrap();
+    let failed = dev_event(site.path(), "missing");
+    assert_eq!(failed["event"], "failed");
+    assert!(
+        failed["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("unknown build profile"))
+    );
+    assert_eq!(previous, snapshot(&output));
+}
+
+#[test]
+fn malformed_dev_yaml_preserves_last_good_output() {
+    let site = fixture();
+    let built = dev_event(site.path(), "dev");
+    assert_eq!(built["event"], "built");
+    let output = site.path().join(".regen-dev/output");
+    let previous = snapshot(&output);
+
+    let site_yaml = site.path().join("content/en/site.yaml");
+    let original_site = fs::read(&site_yaml).unwrap();
+    fs::write(&site_yaml, "site: [\n").unwrap();
+    let failed = dev_event(site.path(), "dev");
+    assert_eq!(failed["event"], "failed");
+    assert!(
+        failed["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("site.yaml"))
+    );
+    assert_eq!(previous, snapshot(&output));
+    fs::write(&site_yaml, original_site).unwrap();
+
+    let page = site.path().join("content/en/pages/index.yaml");
+    let original_page = fs::read(&page).unwrap();
+    fs::write(&page, "title: [\n").unwrap();
+    let failed = dev_event(site.path(), "dev");
+    assert_eq!(failed["event"], "failed");
+    assert!(
+        failed["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("index.yaml"))
+    );
+    assert_eq!(previous, snapshot(&output));
+    fs::write(page, original_page).unwrap();
 }
 
 #[test]

@@ -103,16 +103,31 @@ class Archives(unittest.TestCase):
                 self.assertEqual(left.read_bytes(), right.read_bytes(), left.name)
             names = {path.name: set(zipfile.ZipFile(path).namelist()) for path in first}
             version = packaging.cargo_version(ROOT)
+            self.assertEqual(set(names), set(packaging.archive_names(version)))
             browser = {"manifest.json", "resolve.js", "content.js", "options.html", "options.js", "LICENSE"}
             self.assertEqual(names[f"regen-dev-inspector-chromium-{version}.zip"], browser)
             self.assertEqual(names[f"regen-dev-inspector-firefox-{version}.zip"], browser)
             vsix = names[f"regen-ssg-{version}.vsix"]
-            self.assertIn("extension.vsixmanifest", vsix)
             self.assertIn("[Content_Types].xml", vsix)
             self.assertIn("extension/lib/open.js", vsix)
+            self.assertIn("extension/lib/language.js", vsix)
             self.assertFalse(any("/test/" in name for name in vsix))
             with zipfile.ZipFile(first[-1]) as archive:
                 self.assertIn(f'Version="{version}" Publisher="critx"', archive.read("extension.vsixmanifest").decode())
+
+    def test_generated_source_files_stay_out_of_archives(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            shutil.copytree(ROOT / "extensions", root / "extensions")
+            shutil.copy(ROOT / "Cargo.toml", root / "Cargo.toml")
+            shutil.copy(ROOT / "LICENSE", root / "LICENSE")
+            (root / "extensions" / "browser" / "generated.js").write_text("const privateBuild = true;\n", encoding="utf-8")
+            archives = packaging.package(root / "out", root)
+            members = set()
+            for path in archives:
+                with zipfile.ZipFile(path) as archive:
+                    members.update(archive.namelist())
+            self.assertNotIn("generated.js", members)
 
     def test_invalid_manifests_write_nothing(self):
         with tempfile.TemporaryDirectory() as temporary:

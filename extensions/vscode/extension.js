@@ -1,10 +1,16 @@
 "use strict";
-// VS Code integration for `regen dev`: lifecycle commands, status and a
-// validating `vscode://critx.regen-ssg/open` handler for the browser extensions.
+// VS Code-compatible integration for `regen dev`: lifecycle commands, status and
+// a validating editor URI handler for the browser extensions.
 const vscode = require("vscode");
 const { spawn } = require("node:child_process");
 const { DevServer, devArguments, executableSetting } = require("./lib/lifecycle.js");
-const { resolveOpenRequest } = require("./lib/open.js");
+const { resolveOpenRequest, documentPosition } = require("./lib/open.js");
+const {
+  switchContentLanguage,
+  compareContentLanguages,
+  contentLanguageActions,
+  contentEditorInfo,
+} = require("./lib/language.js");
 const { findSiteRoots } = require("./lib/sites.js");
 
 function knownSiteRoots() {
@@ -23,15 +29,41 @@ async function chooseSite() {
   return vscode.window.showQuickPick(roots, { placeHolder: "Select the ReGen site to serve" });
 }
 
+let activeServer = null;
+
+function refreshLanguageAction(status) {
+  const info = contentEditorInfo(vscode, knownSiteRoots);
+  const visible = info !== null;
+  void vscode.commands.executeCommand("setContext", "regen.contentLanguageSwitchable", visible);
+  if (!status) {
+    return;
+  }
+  if (!info) {
+    status.hide();
+    return;
+  }
+  status.text = `$(globe) ${info.language.toUpperCase()} · Content languages / Switch / Compare`;
+  status.tooltip = "Content languages: switch or compare this content field";
+  status.command = "regen.contentLanguageActions";
+  status.show();
+}
+
 function activate(context) {
   const output = vscode.window.createOutputChannel("ReGen");
-  const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
+  const serverStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
+  const languageStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 40);
   const render = () => {
     const labels = { starting: "$(sync~spin) ReGen", serving: "$(globe) ReGen", stopping: "$(sync~spin) ReGen", failed: "$(error) ReGen", stopped: "$(debug-start) ReGen" };
-    status.text = labels[server.status];
-    status.tooltip = server.url ? "Serving " + server.url + " — click to stop" : "Start the ReGen dev server";
-    status.command = server.status === "serving" ? "regen.stopDevServer" : "regen.startDevServer";
-    status.show();
+    serverStatus.text = labels[server.status];
+    serverStatus.tooltip = server.url
+      ? "Serving " + server.url + " — click to stop"
+      : server.running
+        ? server.status === "failed"
+          ? "ReGen dev server failed — click to stop"
+          : "ReGen dev server is starting — click to stop"
+        : "Start the ReGen dev server";
+    serverStatus.command = server.running ? "regen.stopDevServer" : "regen.startDevServer";
+    serverStatus.show();
   };
   const server = new DevServer({
     spawn,
@@ -53,10 +85,12 @@ function activate(context) {
       render();
     },
   });
+  activeServer = server;
 
   context.subscriptions.push(
     output,
-    status,
+    serverStatus,
+    languageStatus,
     vscode.commands.registerCommand("regen.startDevServer", async () => {
       const site = await chooseSite();
       if (!site) {
@@ -83,6 +117,19 @@ function activate(context) {
       server.stop();
       render();
     }),
+    vscode.commands.registerCommand("regen.switchContentLanguage", () =>
+      switchContentLanguage(vscode, { knownSiteRoots, spawnProcess: spawn }),
+    ),
+    vscode.commands.registerCommand("regen.compareContentLanguages", () =>
+      compareContentLanguages(vscode, { knownSiteRoots, spawnProcess: spawn }),
+    ),
+    vscode.commands.registerCommand("regen.contentLanguageActions", () =>
+      contentLanguageActions(vscode, { knownSiteRoots, spawnProcess: spawn }),
+    ),
+    vscode.window.onDidChangeActiveTextEditor(() => refreshLanguageAction(languageStatus)),
+    vscode.workspace.onDidOpenTextDocument(() => refreshLanguageAction(languageStatus)),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => refreshLanguageAction(languageStatus)),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => refreshLanguageAction(languageStatus)),
     vscode.commands.registerCommand("regen.openInBrowser", () => {
       if (server.url) {
         vscode.env.openExternal(vscode.Uri.parse(server.url));
@@ -95,24 +142,31 @@ function activate(context) {
         if (uri.path !== "/open") {
           return;
         }
-        let request;
         try {
-          request = resolveOpenRequest(uri.query, knownSiteRoots());
+          const request = resolveOpenRequest(uri.query, knownSiteRoots());
+          const document = await vscode.workspace.openTextDocument(request.path);
+          const point = documentPosition(document, request.line, request.column);
+          const position = new vscode.Position(point.line, point.character);
+          await vscode.window.showTextDocument(document, {
+            selection: new vscode.Range(position, position),
+            preview: false,
+          });
         } catch (error) {
-          vscode.window.showWarningMessage("ReGen refused to open a file: " + error.message);
-          return;
+          vscode.window.showWarningMessage("ReGen refused to open a file: " + String(error && error.message || error));
         }
-        const document = await vscode.workspace.openTextDocument(request.path);
-        const line = Math.min(request.line, document.lineCount) - 1;
-        const position = new vscode.Position(line, request.column - 1);
-        await vscode.window.showTextDocument(document, { selection: new vscode.Range(position, position), preview: false });
       },
     }),
-    { dispose: () => server.stop(0) },
+    { dispose: () => { server.stop(0); if (activeServer === server) activeServer = null; } },
   );
   render();
+  refreshLanguageAction(languageStatus);
 }
 
-function deactivate() {}
+function deactivate() {
+  if (activeServer) {
+    activeServer.stop(0);
+    activeServer = null;
+  }
+}
 
 module.exports = { activate, deactivate };

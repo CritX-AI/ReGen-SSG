@@ -62,17 +62,17 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
       - name: Install exact native Rust toolchain
-        run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt --component clippy --target '${{ matrix.target }}'
+        run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy --target '${{ matrix.target }}'
       - name: Fetch the locked dependency graph
-        run: cargo +1.98.1 fetch --locked
+        run: cargo +1.99.1 fetch --locked
       - name: Check Rust formatting
-        run: cargo +1.98.1 fmt --all -- --check
+        run: cargo +1.99.1 fmt --all -- --check
       - name: Check Clippy
-        run: cargo +1.98.1 clippy --frozen --all-targets --target '${{ matrix.target }}' -- -D warnings
+        run: cargo +1.99.1 clippy --frozen --all-targets --target '${{ matrix.target }}' -- -D warnings
       - name: Run tests natively
-        run: cargo +1.98.1 test --frozen --all-targets --target '${{ matrix.target }}'
+        run: cargo +1.99.1 test --frozen --all-targets --target '${{ matrix.target }}'
       - name: Build release binary
-        run: cargo +1.98.1 build --frozen --release --target '${{ matrix.target }}'
+        run: cargo +1.99.1 build --frozen --release --target '${{ matrix.target }}'
       - name: Generate the example and compare deterministic output
         run: ${{ matrix.python }} scripts/smoke.py --binary 'target/${{ matrix.target }}/release/${{ matrix.executable }}' --target '${{ matrix.target }}' --site examples/minimal
       - name: Package binary and original dependency notices
@@ -81,10 +81,61 @@ jobs:
           BINARY: target/${{ matrix.target }}/release/${{ matrix.executable }}
         run: ${{ matrix.python }} scripts/package.py --target "$TARGET" --binary "$BINARY"
       - name: Upload native packages
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-${{ matrix.target }}
           path: release-artifacts/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  extensions:
+    name: Verify extension tests and release archives
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Install exact Node.js 24 toolchain
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0; Node24 action runtime, runner >= 2.327.1
+        with:
+          node-version: '24.22.1'
+          package-manager-cache: false # Extensions intentionally have no npm dependency tree.
+      - name: Check Node.js version
+        run: |
+          node --version
+          node -e 'if (process.versions.node !== "24.22.1") process.exit(1)'
+      - name: Run extension JavaScript tests
+        run: node --test "extensions/**/*.test.js"
+      - name: Install exact Caddy 2.11.7 from the official repository
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes debian-keyring debian-archive-keyring apt-transport-https curl gnupg
+          curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+          curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+          sudo apt-get update
+          sudo apt-get install --yes caddy=2.11.7
+          caddy version
+      - name: Install exact Rust toolchain for the real dev smoke
+        run: rustup toolchain install 1.99.1 --profile minimal
+      - name: Fetch the locked dependency graph
+        run: cargo +1.99.1 fetch --locked
+      - name: Build the release binary for the real Caddy smoke
+        run: cargo +1.99.1 build --release --frozen --bin regen
+      - name: Package deterministic extension archives
+        run: python3 scripts/package_extensions.py --output extension-artifacts
+      - name: Exercise the real Caddy dev smoke
+        run: python3 scripts/dev_smoke.py --binary target/release/regen --caddy "$(command -v caddy)"
+      - name: Upload extension packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-packages
+          path: extension-artifacts/*
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
@@ -100,9 +151,9 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
       - name: Install exact Rust toolchain with Clippy
-        run: rustup toolchain install 1.98.1 --profile minimal --component clippy
+        run: rustup toolchain install 1.99.1 --profile minimal --component clippy
       - name: Fetch the locked dependency graph
-        run: cargo +1.98.1 fetch --locked
+        run: cargo +1.99.1 fetch --locked
       - name: Compile and test the fifteen non-default feature combinations
         run: python3 scripts/check_features.py
 
@@ -119,13 +170,13 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
       - name: Install exact native Rust toolchain
-        run: rustup toolchain install 1.98.1 --profile minimal
+        run: rustup toolchain install 1.99.1 --profile minimal
       - name: Fetch the locked dependency graph
-        run: cargo +1.98.1 fetch --locked
+        run: cargo +1.99.1 fetch --locked
       - name: Inspect source inventory and install the generated crate
         run: python3 scripts/check_cargo.py --target x86_64-unknown-linux-gnu --publish-dry-run --output cargo-artifacts
       - name: Retain the inspected crate and source inventory
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cargo-source
           path: cargo-artifacts/*
@@ -146,14 +197,14 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
       - name: Install exact Rust toolchain
-        run: rustup toolchain install 1.98.1 --profile minimal
+        run: rustup toolchain install 1.99.1 --profile minimal
       - name: Fetch the locked dependency graph
-        run: cargo +1.98.1 fetch --locked
+        run: cargo +1.99.1 fetch --locked
       - name: Build documentation at independent roots
         run: |
           mkdir -p "$RUNNER_TEMP/regen-docs-primary" "$RUNNER_TEMP/regen-docs-comparison"
-          cargo +1.98.1 run --release --frozen --example build_docs -- --base-url "$DOCS_BASE_URL" --output "$RUNNER_TEMP/regen-docs-primary/site"
-          cargo +1.98.1 run --release --frozen --example build_docs -- --base-url "$DOCS_BASE_URL" --output "$RUNNER_TEMP/regen-docs-comparison/site"
+          cargo +1.99.1 run --release --frozen --example build_docs -- --base-url "$DOCS_BASE_URL" --output "$RUNNER_TEMP/regen-docs-primary/site"
+          cargo +1.99.1 run --release --frozen --example build_docs -- --base-url "$DOCS_BASE_URL" --output "$RUNNER_TEMP/regen-docs-comparison/site"
       - name: Check rendered documentation and deterministic output
         run: python3 scripts/check_docs.py --site "$RUNNER_TEMP/regen-docs-primary/site" --base-url "$DOCS_BASE_URL" --compare "$RUNNER_TEMP/regen-docs-comparison/site"
 
@@ -171,20 +222,20 @@ jobs:
         run: sudo apt-get update && sudo apt-get install --yes strace
       - name: Install pinned coverage tooling
         run: |
-          rustup toolchain install 1.98.1 --profile minimal --component llvm-tools-preview
-          cargo +1.98.1 install cargo-llvm-cov --version 0.9.1 --locked
+          rustup toolchain install 1.99.1 --profile minimal --component llvm-tools-preview
+          cargo +1.99.1 install cargo-llvm-cov --version 0.9.1 --locked
           python3 -m venv "$RUNNER_TEMP/regen-coverage"
-          "$RUNNER_TEMP/regen-coverage/bin/python" -m pip install --no-deps coverage==7.16.1
+          "$RUNNER_TEMP/regen-coverage/bin/python" -m pip install --no-deps coverage==7.17.0 # Python >= 3.11; Ubuntu 24.04 provides 3.12.
       - name: Merge all-features and no-default Rust production coverage
         run: |
-          cargo +1.98.1 fetch --locked
+          cargo +1.99.1 fetch --locked
           mkdir -p target/coverage
-          cargo +1.98.1 llvm-cov clean --workspace --frozen
-          cargo +1.98.1 llvm-cov --release --frozen --all-targets --all-features --no-report -- --include-ignored
-          cargo +1.98.1 llvm-cov --release --frozen --all-targets --no-default-features --no-report -- --include-ignored
-          cargo +1.98.1 llvm-cov report --release --frozen --json --output-path target/coverage/rust.json --ignore-filename-regex '/tests/|/examples/'
+          cargo +1.99.1 llvm-cov clean --workspace --frozen
+          cargo +1.99.1 llvm-cov --release --frozen --all-targets --all-features --no-report -- --include-ignored
+          cargo +1.99.1 llvm-cov --release --frozen --all-targets --no-default-features --no-report -- --include-ignored
+          cargo +1.99.1 llvm-cov report --release --frozen --json --output-path target/coverage/rust.json --ignore-filename-regex '/tests/|/examples/'
       - name: Annotate uncovered Rust source
-        run: cargo +1.98.1 llvm-cov report --release --html --output-dir target/coverage/rust-html --ignore-filename-regex '/tests/|/examples/'
+        run: cargo +1.99.1 llvm-cov report --release --html --output-dir target/coverage/rust-html --ignore-filename-regex '/tests/|/examples/'
       - name: Combine source regions and generate the measured coverage badge
         run: python3 scripts/check_rust_coverage.py --badge target/coverage/coverage.json
       - name: Measure offline release statements and branches
@@ -224,7 +275,7 @@ jobs:
             printf '\nThe coverage artifact includes JSON and annotated Rust HTML. Rust totals exclude tests, the documentation example and dependencies; they do not report branch coverage.\n'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Retain coverage with the tested run
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
           path: target/coverage/*
@@ -232,12 +283,12 @@ jobs:
           retention-days: 14
       - name: Require complete Rust production coverage
         run: |
-          cargo +1.98.1 llvm-cov report --release --fail-uncovered-lines 0 --ignore-filename-regex '/tests/|/examples/'
+          cargo +1.99.1 llvm-cov report --release --fail-uncovered-lines 0 --ignore-filename-regex '/tests/|/examples/'
           jq -e '.totals.count > 0 and .totals.covered == .totals.count and (.uncovered | length) == 0' target/coverage/rust-source-regions.json
 
   aggregate:
     name: Verify archives and bind a release candidate
-    needs: [native, features, cargo-package, documentation, coverage]
+    needs: [native, features, extensions, cargo-package, documentation, coverage]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -249,22 +300,28 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
       - name: Install exact Rust toolchain
-        run: rustup toolchain install 1.98.1 --profile minimal
+        run: rustup toolchain install 1.99.1 --profile minimal
       - name: Fetch the locked dependency graph for notice regression checks
-        run: cargo +1.98.1 fetch --locked
+        run: cargo +1.99.1 fetch --locked
       - name: Exercise offline release authorization and partial-state boundaries
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Download every native package
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: native-*
           path: release-artifacts
           merge-multiple: true
           digest-mismatch: error
       - name: Download the inspected Cargo source
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: cargo-source
+          path: release-artifacts
+          digest-mismatch: error
+      - name: Download the deterministic extension packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-packages
           path: release-artifacts
           digest-mismatch: error
       - name: Verify archive notices and assemble release assets
@@ -273,7 +330,7 @@ jobs:
           TESTED_SHA: ${{ github.sha }}
         run: python3 scripts/release.py --directory release-artifacts --commit "$TESTED_SHA"
       - name: Upload complete release bundle
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-bundle
           path: release-artifacts/*
@@ -307,7 +364,7 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
       - name: Download this run's complete verified release bundle
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-bundle
           path: release-artifacts
@@ -315,7 +372,7 @@ jobs:
       - name: Verify candidate, wrap complete archive, smoke natively and save tested image
         run: python3 scripts/container.py build --directory release-artifacts --arch '${{ matrix.arch }}' --output container-artifacts
       - name: Retain smoke-tested image bytes and candidate receipt
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: container-${{ matrix.arch }}
           path: container-artifacts/*

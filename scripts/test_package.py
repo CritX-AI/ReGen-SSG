@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -40,6 +41,29 @@ package.collect_licenses(Path(sys.argv[1]), "x86_64-unknown-linux-gnu")
                     for path in destination.rglob("*") if path.is_file()
                 })
             self.assertEqual(snapshots[0], snapshots[1])
+
+
+class ExampleInputs(unittest.TestCase):
+    def test_native_staging_excludes_every_generated_example_directory(self):
+        with tempfile.TemporaryDirectory(prefix="regen-package-example-") as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            destination = root / "destination"
+            (source / "content").mkdir(parents=True)
+            (source / "content" / "index.yaml").write_text("title: authored\n", encoding="utf-8")
+            for generated in ("dist", "review", ".regen-dev", ".regen-stage", ".regen-previous"):
+                directory = source / generated
+                directory.mkdir()
+                (directory / "private.txt").write_text("generated\n", encoding="utf-8")
+            package.copy_example(source, destination)
+            self.assertEqual(
+                {path.relative_to(destination).as_posix() for path in destination.rglob("*") if path.is_file()},
+                {"content/index.yaml"},
+            )
+            archive_path = root / "example.tar.gz"
+            package.archive_tree(destination, archive_path)
+            with tarfile.open(archive_path, "r:gz") as archive:
+                self.assertEqual(archive.getnames(), ["destination/content/index.yaml"])
 
 
 if __name__ == "__main__":

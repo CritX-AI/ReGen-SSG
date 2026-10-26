@@ -2,12 +2,26 @@
 
 ## 1.3.0
 
+- Prepare the final planned `regen-ssg` crate release. ReGen 2.0 develops as a separate crate workspace, not a drop-in upgrade; 1.x remains an option for a simpler YAML/Tera static site generator. This WIP branch does not announce a published release.
+
 - Add `regen dev`: watch site inputs, rebuild source-annotated output into `.regen-dev/output` and serve it through a Caddy child bound to `127.0.0.1` with live reload, an error overlay that keeps the last good build, JSON events and stdin shutdown control.
 - Add Chromium and Firefox Manifest V3 extensions: Ctrl+Click opens the YAML line behind rendered text and Alt+Click opens the template line and column of an element; modifiers and the editor URL are configurable.
 - Add a dependency-free VS Code extension that starts and stops the dev server and opens files through a `vscode://critx.regen-ssg/open` handler limited to `content/` and `templates/` of sites in trusted workspace folders.
 - Add `serve_dev`, `DevOptions` and `DevEvent` to the Rust API; existing build APIs, `dist/` and `review/` output are unchanged.
 - Add deterministic extension packaging with closed manifest checks and a real-Caddy dev smoke script.
 - Resolve the dev smoke fixture's temporary root before invoking the strict source reader, including macOS `/var` aliases; retain symlink rejection in the renderer.
+- Wait for a successful initial dev build before starting Caddy; preserve a visible, stoppable editor failure state and recover when valid source is saved.
+- Reject unsafe dev control paths before filesystem side effects, and exclude dev provenance from native examples and Cargo source inventories.
+- Keep provenance tied to the YAML bytes actually rendered; handle escaped Tera strings and HTML comments/raw-text elements without corrupting source annotations or injection.
+- Preserve Unicode source columns in VS Code/VSCodium, handle stale open requests and process startup/unload errors, validate inspector modifier settings, and raise source-label text contrast.
+- Resolve script-split headings through their authored ancestor's exact YAML value instead of falling back to the page file, without borrowing unrelated neighbouring text.
+- Keep content and template inspector modes separate: bind direct text lookups to their actual YAML origin during rendering, including aliases and repeated navigation labels; otherwise require unique whole YAML matches. Require valid template annotations for template navigation, remove fabricated page/line fallbacks, and highlight unavailable sources in gray without navigating or activating the page.
+- Add **ReGen: Switch Content Language** and **ReGen: Compare Content Languages** in VS Code/VSCodium, with a labeled language status control, editor-title actions and context menus. Select the same typed YAML key/index path using current unsaved buffers; compare selected languages in editable side-by-side groups while retaining source focus and reusing visible counterparts. Missing or invalid counterparts are reported instead of guessed.
+- Add the read-only `regen source-map` command and `index_source` Rust API for bounded YAML structural indexing; no build hooks, content writes or generated output.
+- Include all three deterministic extension archives in release candidates and checksums, with Node/Caddy verification gates and documented VSCodium installation.
+- Refine ReGen's existing animated copper-and-silver wordmark and monogram with a brighter teal signal, updated reading surfaces, Chakra Petch headings and Manrope prose. Preserve the recognizable artwork and motion concept, static reduced-motion and high-contrast print projections, and separately replaceable CritX branding; retain complete font licenses and file provenance.
+- Refresh the pinned Rust toolchain to 1.99.1, YAML parsers to 2.0.0, SHA2 to 0.11.1, HTML regression parser to 0.29.0, compatible direct dependencies, CI runtimes/actions and container digests. Preserve hexadecimal asset/manifest hashes. The known transitive rkyv advisory remains explicitly disclosed in the security policy, not suppressed or claimed fixed.
+- Exclude private design context, local assistant state and dev-runtime output from source packages and staged-source verification, including explicitly listed or force-staged files. Include supplemental dependency notice provenance in source archives and retain the borrowed sonic-rs license set without treating incomplete upstream MIT notices as resolved.
 
 ## 1.2.0
 

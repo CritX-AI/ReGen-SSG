@@ -26,7 +26,7 @@ from release import (authorize, candidate_commit, prepare, registry_version, rel
                      require_tag, verify_release_assets)
 
 IMAGE = "ghcr.io/critx-ai/regen-ssg"
-BUILDER = "docker.io/library/rust:1.98.1-bookworm@sha256:9a73a5088750b4c95158ab26629c854c3d6fc4b173cb7bc8079ad252d8ed7bfa"
+BUILDER = "docker.io/library/rust:1.99.1-bookworm@sha256:48b7f435b8fc6378ce43b44f15e3a47fd8919b2825f835c39bd4bd3da50af5b8"
 TARGETS = {"amd64": "x86_64-unknown-linux-gnu", "arm64": "aarch64-unknown-linux-gnu"}
 HOSTS = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")

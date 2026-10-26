@@ -33,7 +33,7 @@ Run commands as `sh cloudflare-workers.sh COMMAND`:
 3. `preview` locally or `dry-run` to prepare an upload without publishing.
 4. `deploy` when you're ready to replace the live site.
 
-The script pins [Wrangler 4](https://developers.cloudflare.com/workers/wrangler/) and needs [Node.js 22+](https://nodejs.org/) with npm.
+The script pins [Wrangler 4.152.0](https://www.npmjs.com/package/wrangler/v/4.152.0). Use [Node.js 24.22.1](https://nodejs.org/dist/v24.22.1/) with npm, matching this repository's CI; Wrangler itself requires Node.js 22 or newer. The Rust installation examples pin 1.99.1. The GitLab image stays on Debian Bookworm and pins its multi-architecture image digest rather than following a mutable tag.
 
 In CI, store `CLOUDFLARE_ACCOUNT_ID` and a site-scoped `CLOUDFLARE_API_TOKEN` in secret settings; locally, use Wrangler login. Check the account and Worker name before deploying. Use different names for preview and production—a secret URL or `noindex` is not access control.
 

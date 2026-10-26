@@ -31,8 +31,13 @@ class DevServer {
     this.onExit = onExit;
     this.onLog = onLog;
     this.child = null;
+    this.killTimer = null;
     this.status = "stopped";
     this.url = null;
+  }
+
+  get running() {
+    return this.child !== null;
   }
 
   start(executable, args, cwd) {
@@ -43,9 +48,24 @@ class DevServer {
     this.url = null;
     // On POSIX the child leads its own process group so a forced stop reaches Caddy.
     const detached = this.platform !== "win32";
-    const child = this.spawn(executable, args, { cwd, detached, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    let child;
+    try {
+      child = this.spawn(executable, args, { cwd, detached, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    } catch (error) {
+      this.status = "failed";
+      this.onLog(String(error && error.message || error) + "\n");
+      this.onExit(null);
+      throw error;
+    }
     this.child = child;
     let buffered = "";
+    const finish = (code) => {
+      if (buffered.trim() !== "") {
+        this.handle(buffered);
+      }
+      buffered = "";
+      this.finish(code);
+    };
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
       buffered += chunk;
@@ -59,9 +79,10 @@ class DevServer {
     child.stderr.on("data", (chunk) => this.onLog(chunk));
     child.on("error", (error) => {
       this.onLog(String(error.message) + "\n");
-      this.finish(null);
+      finish(null);
     });
-    child.on("exit", (code) => this.finish(code));
+    child.on("exit", finish);
+    child.on("close", finish);
   }
 
   handle(line) {
@@ -75,8 +96,13 @@ class DevServer {
     if (event.event === "serving") {
       this.status = "serving";
       this.url = event.url;
+    } else if (event.event === "built") {
+      this.status = this.url ? "serving" : "starting";
     } else if (event.event === "failed") {
-      this.onLog(event.error + "\n");
+      if (!this.url) {
+        this.status = "failed";
+      }
+      this.onLog(String(event.error || "ReGen build failed") + "\n");
     }
     this.onEvent(event);
   }
@@ -86,6 +112,7 @@ class DevServer {
       return;
     }
     clearTimeout(this.killTimer);
+    this.killTimer = null;
     this.child = null;
     this.status = code === 0 ? "stopped" : "failed";
     this.url = null;
@@ -98,22 +125,41 @@ class DevServer {
     if (!child) {
       return false;
     }
+    if (this.status === "stopping") {
+      return true;
+    }
     this.status = "stopping";
     try {
       child.stdin.end("quit\n");
     } catch (_) {
       // A closed pipe means the process is already exiting.
     }
-    this.killTimer = setTimeout(() => {
+    const forceStop = () => {
       if (this.child !== child) {
         return;
       }
       if (this.platform === "win32") {
-        this.spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
+        try {
+          const killer = this.spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
+          if (killer && typeof killer.on === "function") {
+            killer.on("error", (error) => this.onLog(String(error.message) + "\n"));
+          }
+        } catch (error) {
+          this.onLog(String(error && error.message || error) + "\n");
+        }
       } else {
-        this.killGroup(child.pid);
+        try {
+          this.killGroup(child.pid);
+        } catch (error) {
+          this.onLog(String(error && error.message || error) + "\n");
+        }
       }
-    }, timeoutMs);
+    };
+    if (timeoutMs <= 0) {
+      forceStop();
+    } else {
+      this.killTimer = setTimeout(forceStop, timeoutMs);
+    }
     return true;
   }
 }

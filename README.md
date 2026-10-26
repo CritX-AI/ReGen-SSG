@@ -8,6 +8,12 @@ ReGen is an opinionated, battle-tested static site generator written in Rust. Bl
 
 Write localized YAML, add [Tera](https://keats.github.io/tera/) HTML templates, and run `regen build`. Out comes a static site, with optional HTML, CSS and JavaScript minification in Rust. Core generation stays offline.
 
+## Release lines
+
+This branch prepares **1.3.0, the final planned `regen-ssg` crate release**. It is a work in progress, not a published release. The 1.x line remains a reasonable choice for users who want a simple YAML/Tera static site generator rather than the broader ReGen 2.0 workspace.
+
+[ReGen 2.0 development](https://github.com/CritX-ai/ReGen/tree/wip/regen-2.0.0) uses separate crates, including `regen-core`, `regen-formats`, `regen-build` and `regen-cli`. It is not a drop-in `regen-ssg` upgrade; its APIs and release qualification are still in progress. No 2.0 crate availability or migration compatibility is promised by this branch.
+
 The **[documentation](https://regen.critx.ai/)** follows Goethe's "Ein Gleiches" from YAML to a German and English site. Poetry in, static files out.
 
 Your templates, your content, your design. The bundled example gets the files in place; the look is up to you.
@@ -22,8 +28,8 @@ Your templates, your content, your design. The bundled example gets the files in
 - **Build, review, repeat** — [Profiles](docs/reference.md#profiles-and-precedence) keep development and release settings together. Preview the final settings in [separate review output](docs/reference.md#review-the-final-profile); content-hashed asset URLs handle changed files.
 - **Minify with a second opinion** — Tune the [native minifiers](docs/reference.md#minifier-controls), then compare their output with [Rust regression checks](docs/reference.md#regression-checks). Risky processing enables checks by default; choose enforced checks, warnings or an explicit opt-out.
 - **Automate the chores** — Opt-in [build hooks](docs/reference.md#trusted-build-hooks) run trusted commands before generation and after success or failure. Prepare inputs, run your own checks or connect the build to CI.
-- **Click through to your sources** — [`regen dev`](docs/guide.md#live-editing) rebuilds and live-reloads through Caddy. With the browser and VS Code extensions, Ctrl+Click opens the YAML line behind any text and Alt+Click the template line behind any element.
-- **Translations that travel together** — Write each language's content separately, then connect translations by page ID. ReGen builds [localized routes, navigation and language links](docs/guide.md#localized-yaml), catching missing pages before they reach readers.
+- **Click through to your sources** — [`regen dev`](docs/guide.md#live-editing) rebuilds and live-reloads through Caddy. With the browser and VS Code extensions, Ctrl+Click opens a matching YAML value and Alt+Click opens an annotated template location. Unavailable sources are highlighted in gray instead of opening an unrelated file.
+- **Translations that travel together** — Write each language's content separately, then connect translations by page ID. ReGen builds [localized routes, navigation and language links](docs/guide.md#localized-yaml), catching missing pages before they reach readers. In VS Code or VSCodium, [switch or compare the current YAML element across languages](docs/guide.md#switch-content-language) through the labeled status-bar control, with editable side-by-side counterparts.
 
 ## Quickstart
 

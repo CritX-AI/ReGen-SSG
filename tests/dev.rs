@@ -150,7 +150,7 @@ fn human_output_serves_with_caddy_until_stdin_closes() {
     .unwrap();
     let failed = line(&mut stdout);
     assert!(
-        failed.starts_with("Build 2 failed; keeping the last good output: "),
+        failed.starts_with("Build 2 failed; leaving any last good output unchanged: "),
         "{failed}"
     );
 
@@ -173,4 +173,80 @@ fn startup_errors_exit_with_status_one() {
         stderr.starts_with("error: site directory does not exist: "),
         "{stderr}"
     );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "requires strace; the Linux coverage job runs this explicitly"]
+fn watcher_metadata_errors_are_best_effort() {
+    let temp = site();
+    let trace = temp.path().join("metadata.trace");
+    let target = temp.path().join("regen.toml");
+    let mut child = Command::new("strace")
+        .args(["-qq", "-o"])
+        .arg(&trace)
+        .arg("-P")
+        .arg(&target)
+        .arg("-e")
+        .arg("inject=statx:error=EIO:when=2")
+        .arg(env!("CARGO_BIN_EXE_regen"))
+        .args(["dev", "--site"])
+        .arg(temp.path())
+        .args(["--no-serve", "--control-stdin", "--json"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("install strace to run the Linux watcher metadata scenario");
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let event: serde_json::Value = serde_json::from_str(&line(&mut stdout)).unwrap();
+    assert_eq!(
+        (event["event"].as_str(), event["generation"].as_u64()),
+        (Some("built"), Some(1))
+    );
+    assert!(temp.path().join(".regen-dev/output/index.html").is_file());
+    child.stdin.as_mut().unwrap().write_all(b"quit\n").unwrap();
+    assert!(child.wait().unwrap().success());
+    assert!(
+        fs::read_to_string(trace).unwrap().contains("(INJECTED)"),
+        "the metadata fault was not exercised"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "requires strace; the Linux coverage job runs this explicitly"]
+fn caddy_wait_query_errors_are_reported_and_release_the_child() {
+    let temp = site();
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let trace = temp.path().join("wait.trace");
+    let caddy = std::env::var_os("CARGO_BIN_EXE_fake_caddy")
+        .map(PathBuf::from)
+        .unwrap_or_else(fake_caddy);
+    let output = Command::new("strace")
+        .args(["-qq", "-o"])
+        .arg(&trace)
+        .arg("-e")
+        .arg("inject=wait4:error=ECHILD:when=1")
+        .arg(env!("CARGO_BIN_EXE_regen"))
+        .args(["dev", "--site"])
+        .arg(temp.path())
+        .arg("--caddy")
+        .arg(&caddy)
+        .arg("--port")
+        .arg(port.to_string())
+        .output()
+        .expect("install strace to run the Linux Caddy wait scenario");
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("cannot query Caddy"), "{stderr}");
+    assert!(
+        fs::read_to_string(trace).unwrap().contains("(INJECTED)"),
+        "the Caddy wait fault was not exercised"
+    );
+    TcpListener::bind(("127.0.0.1", port)).unwrap();
 }

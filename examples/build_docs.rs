@@ -212,10 +212,14 @@ fn build(arguments: Arguments, options: &regen::BuildOptions<'_>) -> Result<()> 
         "critx-mark.svg",
         "github-mark.svg",
         "fonts/space-grotesk-latin-variable.woff2",
-        "fonts/ibm-plex-sans-latin-variable.woff2",
+        "fonts/chakra-petch-latin-600.woff2",
+        "fonts/chakra-petch-latin-700.woff2",
+        "fonts/manrope-latin-variable.woff2",
         "fonts/ibm-plex-mono-latin-400.woff2",
         "fonts/space-grotesk-ofl.txt",
         "fonts/ibm-plex-ofl.txt",
+        "fonts/chakra-petch-ofl.txt",
+        "fonts/manrope-ofl.txt",
         "fonts/provenance.json",
     ] {
         copy_source(

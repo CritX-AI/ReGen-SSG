@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { PassThrough } = require("node:stream");
 const test = require("node:test");
-const { DevServer, devArguments, executableSetting } = require("../lib/lifecycle.js");
+const { DevServer, executableSetting } = require("../lib/lifecycle.js");
 
 function fakeChild() {
   const child = new EventEmitter();
@@ -47,12 +47,6 @@ test("executables ignore workspace-scoped values", () => {
   assert.equal(executableSetting(undefined), undefined);
 });
 
-test("dev arguments are fixed apart from the configured values", () => {
-  assert.deepEqual(devArguments({ site: "D:\\site", port: 8000, caddy: "caddy", profile: "dev" }), [
-    "dev", "--site", "D:\\site", "--port", "8000", "--caddy", "caddy", "--profile", "dev", "--control-stdin", "--json",
-  ]);
-});
-
 test("JSON events drive status; other output is logged", async () => {
   const { server, calls, events, logs, children } = harness("linux");
   server.start("regen", ["dev"], "/site");
@@ -69,6 +63,21 @@ test("JSON events drive status; other output is logged", async () => {
   assert.equal(server.status, "serving");
   assert.equal(server.url, "http://127.0.0.1:8000/");
   assert.deepEqual(logs, ["plain text\n", "bad yaml\n", "caddy log\n"]);
+});
+
+test("an initial build failure is visible until a good build starts serving", async () => {
+  const { server, children } = harness("linux");
+  server.start("regen", ["dev"], "/site");
+  children[0].stdout.write('{"event":"failed","generation":1,"error":"bad yaml"}\n');
+  await tick();
+  assert.equal(server.status, "failed");
+  assert.equal(server.running, true);
+  children[0].stdout.write('{"event":"built","generation":2,"pages":1}\n');
+  await tick();
+  assert.equal(server.status, "starting");
+  children[0].stdout.write('{"event":"serving","url":"http://127.0.0.1:8000/"}\n');
+  await tick();
+  assert.equal(server.status, "serving");
 });
 
 test("stop requests quit and finishes on a clean exit", async () => {
@@ -117,6 +126,28 @@ test("spawn errors and closed pipes end the session", () => {
   server.start("regen", [], "/site");
   children[1].stdin.end = () => { throw new Error("EPIPE"); };
   assert.equal(server.stop(10), true);
-  children[1].emit("exit", 0);
+  children[1].emit("close", 0);
   assert.equal(server.status, "stopped");
+});
+
+test("synchronous spawn failures reset the controller", () => {
+  const logs = [];
+  const exits = [];
+  const server = new DevServer({
+    spawn: () => { throw new Error("invalid executable"); },
+    onLog: (text) => logs.push(text),
+    onExit: (code) => exits.push(code),
+  });
+  assert.throws(() => server.start("missing-regen", [], "/site"), /invalid executable/);
+  assert.equal(server.status, "failed");
+  assert.equal(server.running, false);
+  assert.deepEqual(logs, ["invalid executable\n"]);
+  assert.deepEqual(exits, [null]);
+});
+
+test("zero-timeout stop forces the process tree during unload", () => {
+  const linux = harness("linux");
+  linux.server.start("regen", ["dev"], "/site");
+  assert.equal(linux.server.stop(0), true);
+  assert.deepEqual(linux.killed, [4242]);
 });

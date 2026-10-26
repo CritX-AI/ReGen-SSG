@@ -36,35 +36,55 @@ test("pages without a valid dev source block stay inert", () => {
   assert.equal(resolve.readSource(documentWith(block("null"))), null);
 });
 
-test("a valid block keeps only well-formed entries", () => {
-  const malformed = { ...SOURCE, entries: [...SOURCE.entries, { file: "x", text: "y", line: "1", column: 1 }, null] };
+test("invalid source coordinates cannot produce editor navigation", () => {
+  const invalid = [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, "1"];
+  const malformed = {
+    ...SOURCE,
+    entries: [...SOURCE.entries, null, ...invalid.flatMap((value) => [
+      { file: "content/en/site.yaml", text: "Invalid line", line: value, column: 1 },
+      { file: "content/en/site.yaml", text: "Invalid column", line: 1, column: value },
+    ])],
+  };
   const source = resolve.readSource(documentWith(block(JSON.stringify(malformed))));
-  assert.equal(source.entries.length, SOURCE.entries.length);
-  assert.equal(source.root, SOURCE.root);
+  assert.equal(resolve.findContentEntry(source, ["Invalid line"]), null);
+  assert.equal(resolve.findContentEntry(source, ["Invalid column"]), null);
+  assert.deepEqual(resolve.findContentEntry(source, ["Home"]), {
+    file: "content/en/site.yaml", line: 2, column: 6,
+  });
 });
 
-test("exact text wins, page entries before site entries", () => {
-  assert.deepEqual(resolve.findContentEntry(SOURCE, ["  Is quiet\n now, "]), { file: "content/en/pages/index.yaml", line: 8, column: 7 });
-  assert.deepEqual(resolve.findContentEntry(SOURCE, ["Home"]), { file: "content/en/site.yaml", line: 2, column: 6 });
+test("only an unambiguous whole scalar identifies content", () => {
+  assert.deepEqual(resolve.findContentEntry(SOURCE, ["  Wanderer’s\n Night-Song II "]), {
+    file: "content/en/pages/index.yaml", line: 1, column: 8,
+  });
+  assert.deepEqual(resolve.findContentEntry(SOURCE, ["Unknown label", "", "Home"]), {
+    file: "content/en/site.yaml", line: 2, column: 6,
+  });
+  assert.equal(resolve.findContentEntry(SOURCE, ["Is quiet now,"]), null);
+  assert.equal(resolve.findContentEntry(SOURCE, ["unrelated"]), null);
+  assert.equal(resolve.findContentEntry(SOURCE, []), null);
 });
 
-test("overlaps choose the longest scalar and later candidates are fallbacks", () => {
-  // Rendered text containing a scalar (credit plus extra markup text).
-  assert.deepEqual(
-    resolve.findContentEntry(SOURCE, ["Johann Wolfgang von Goethe · Translated by Henry Wadsworth Longfellow"]),
-    { file: "content/en/pages/index.yaml", line: 14, column: 11 },
-  );
-  // A fragment of a scalar, such as one text node of a longer value.
-  assert.deepEqual(resolve.findContentEntry(SOURCE, ["Night-Song"]), { file: "content/en/pages/index.yaml", line: 1, column: 8 });
-  // Too-short fragments and empty candidates fall through to the next candidate.
-  assert.deepEqual(resolve.findContentEntry(SOURCE, ["Is", "", "Home"]), { file: "content/en/site.yaml", line: 2, column: 6 });
-  assert.deepEqual(resolve.findContentEntry(SOURCE, ["unrelated"]), { file: "content/en/pages/index.yaml", line: 1, column: 1 });
+test("fragments and surrounding text cannot manufacture a content binding", () => {
+  for (const text of [
+    "Night-Song",
+    "Johann Wolfgang von Goethe · Translated by Henry Wadsworth Longfellow",
+    "Homepage",
+  ]) {
+    assert.equal(resolve.findContentEntry(SOURCE, [text]), null);
+  }
 });
 
-test("template attributes parse with a page-template fallback", () => {
-  assert.deepEqual(resolve.templateLocation(SOURCE, "templates/partials/nav.html:12:5"), { file: "templates/partials/nav.html", line: 12, column: 5 });
-  assert.deepEqual(resolve.templateLocation(SOURCE, "content/x.yaml:1:1"), { file: "templates/page.html", line: 1, column: 1 });
-  assert.deepEqual(resolve.templateLocation(SOURCE, null), { file: "templates/page.html", line: 1, column: 1 });
+test("template navigation requires an actual positive source location", () => {
+  assert.deepEqual(resolve.templateLocation("templates/partials/nav.html:12:5"), {
+    file: "templates/partials/nav.html", line: 12, column: 5,
+  });
+  for (const attribute of [
+    null, "", "content/x.yaml:1:1", "templates/page.html:0:5",
+    "templates/page.html:1:0", "templates/page.html:9007199254740992:1",
+  ]) {
+    assert.equal(resolve.templateLocation(attribute), null);
+  }
 });
 
 test("exactly the configured modifier selects an action", () => {
@@ -78,7 +98,12 @@ test("exactly the configured modifier selects an action", () => {
   assert.equal(resolve.modifierAction({ metaKey: true }, custom), "content");
   assert.equal(resolve.modifierAction({ shiftKey: true }, custom), "template");
   assert.equal(custom.editorUrl, "x");
-  assert.deepEqual(resolve.settingsFrom({ content: "hyper", editorUrl: "" }), resolve.DEFAULTS);
+  const duplicate = resolve.settingsFrom({ content: "ctrl", template: "ctrl", editorUrl: "x" });
+  assert.equal(resolve.modifierAction({ [duplicate.content + "Key"]: true }, duplicate), "content");
+  assert.equal(resolve.modifierAction({ [duplicate.template + "Key"]: true }, duplicate), "template");
+  assert.match(resolve.validateSettings({ content: "ctrl", template: "ctrl", editorUrl: "x" }), /different modifiers/);
+  assert.match(resolve.validateSettings({ content: "ctrl", template: "alt", editorUrl: "" }), /non-empty editor URL/);
+  assert.equal(resolve.validateSettings({ content: "ctrl", template: "alt", editorUrl: "vscodium://critx.regen-ssg/open?file={file}" }), null);
 });
 
 test("editor URLs encode every placeholder", () => {

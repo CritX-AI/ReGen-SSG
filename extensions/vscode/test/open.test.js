@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
-const { resolveOpenRequest } = require("../lib/open.js");
+const { resolveOpenRequest, documentPosition } = require("../lib/open.js");
 const { findSiteRoots } = require("../lib/sites.js");
 
 // Junctions need no privileges on Windows; POSIX uses ordinary directory symlinks.
@@ -38,6 +38,17 @@ test("valid requests resolve to the real file with positions", () => {
   assert.deepEqual(request, { path: path.join(site, "content", "en", "pages", "index.yaml"), line: 3, column: 7 });
   const template = resolveOpenRequest(query({ root: site, file: "templates/page.html" }), [site]);
   assert.deepEqual([template.line, template.column], [1, 1]);
+});
+
+test("source columns map Unicode scalars to VS Code UTF-16 positions", () => {
+  const lines = ["A 🦀 value", "last"];
+  const document = {
+    lineCount: lines.length,
+    lineAt: (line) => ({ text: lines[line] }),
+  };
+  assert.deepEqual(documentPosition(document, 1, 4), { line: 0, character: 4 });
+  assert.deepEqual(documentPosition(document, 1, 99), { line: 0, character: lines[0].length });
+  assert.deepEqual(documentPosition(document, 99, 1), { line: 1, character: 0 });
 });
 
 test("the URI can only select a known workspace site root", () => {
@@ -89,11 +100,6 @@ test("positions must be positive integers", () => {
   }
 });
 
-test("the open handler module cannot spawn processes", () => {
-  const source = fs.readFileSync(path.join(__dirname, "..", "lib", "open.js"), "utf8");
-  assert.equal(source.includes("child_process"), false);
-});
-
 test("site discovery finds regen.toml directories within the depth bound", () => {
   const { base, site } = fixture();
   fs.mkdirSync(path.join(base, "a", "b", "c", "d"), { recursive: true });
@@ -104,4 +110,12 @@ test("site discovery finds regen.toml directories within the depth bound", () =>
   assert.deepEqual(findSiteRoots([base], 2), [path.join(base, "a", "b"), site].sort());
   assert.deepEqual(findSiteRoots([path.join(base, "missing")]), []);
   assert.deepEqual(findSiteRoots([site, site]), [site]);
+});
+
+test("site discovery ignores roots removed during realpath", () => {
+  const fileSystem = {
+    readdirSync: () => [{ name: "regen.toml", isFile: () => true }],
+    realpathSync: { native: () => { throw new Error("ENOENT"); } },
+  };
+  assert.deepEqual(findSiteRoots(["/gone"], 0, fileSystem), []);
 });

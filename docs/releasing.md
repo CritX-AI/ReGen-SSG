@@ -65,6 +65,28 @@ Archives use `regen-VERSION-TARGET` and the extension above. Linux needs GNU lib
 
 </details>
 
+## Editor and browser extensions
+
+The [release assets](https://github.com/CritX-ai/ReGen/releases/tag/v1.3.0) include three optional extensions, covered by the same `SHA256SUMS` as the binaries. ReGen and [Caddy 2](https://caddyserver.com/docs/install) are separate prerequisites for live editing.
+
+| Application | Archive | Local installation |
+| --- | --- | --- |
+| Chromium | `regen-dev-inspector-chromium-1.3.0.zip` | Extract it, open `chrome://extensions`, enable Developer mode and choose Load unpacked. |
+| Firefox | `regen-dev-inspector-firefox-1.3.0.zip` | Open `about:debugging`, choose This Firefox → Load Temporary Add-on and select the ZIP. |
+| VS Code / VSCodium | `regen-ssg-1.3.0.vsix` | Run `code --install-extension regen-ssg-1.3.0.vsix` or `codium --install-extension regen-ssg-1.3.0.vsix`. |
+
+Firefox temporary add-ons last until the browser exits. These archives do not imply signed browser-store or editor-marketplace listings.
+
+Open your site in a trusted editor workspace and run **ReGen: Start Dev Server**. The inspector defaults to Ctrl+Click for content and Alt+Click for templates. Its options let you choose distinct modifiers and an editor URL. VSCodium uses:
+
+```text
+vscodium://critx.regen-ssg/open?root={root}&file={file}&line={line}&column={column}
+```
+
+The VS Code default uses the same URL with `vscode://`. See [live editing](guide.md#live-editing) for source-mapping limits and why dev output must not be deployed.
+
+For multilingual content, place the cursor on a YAML field and click **Content languages / Switch / Compare** in the status bar. **ReGen: Switch Content Language** opens one counterpart; **ReGen: Compare Content Languages** opens selected counterparts in editable side-by-side groups. Both resolve the same key/index path from current unsaved buffers without saving or translating text. They require the 1.3.0 extension and executable, but not a running dev server or Caddy.
+
 ## Container image
 
 The [Linux image](https://github.com/orgs/CritX-ai/packages/container/package/regen-ssg) supports amd64 and arm64. It carries the matching release's executable, documentation and notices in a digest-pinned GNU-libc runtime. Image tags use the full release version; pin an inspected digest when you need exact bytes.
@@ -118,7 +140,7 @@ Official images have hooks disabled. For CI jobs that need [trusted build hooks]
 Save this as `Containerfile` in its own directory. The compiler and ReGen release are pinned for repeatable CI builds:
 
 ```dockerfile
-FROM docker.io/library/rust:1.98.1-bookworm@sha256:9a73a5088750b4c95158ab26629c854c3d6fc4b173cb7bc8079ad252d8ed7bfa
+FROM docker.io/library/rust:1.99.1-bookworm@sha256:48b7f435b8fc6378ce43b44f15e3a47fd8919b2825f835c39bd4bd3da50af5b8
 RUN cargo install regen-ssg --version 1.3.0 --locked --features hooks
 WORKDIR /site
 USER 65532:65532
