@@ -66,7 +66,7 @@ For the final interactive check, install the packaged VSIX in an isolated truste
 
 CI checks six native targets, Cargo installation, archive contents, dependency notices and independent documentation builds. Example downloads must match the same source package and appear in the release checksums. See [Distribution](releasing.md).
 
-Every CI verification run performs the complete native, feature, packaging, documentation and coverage checks, then retains the verified release, container and Pages-build artifacts. Main pushes and manually dispatched review branches use this verification graph; it has no automatic release or deployment effects. Documentation publication is a separate, explicitly dispatched action.
+Every CI verification run performs the complete native, feature, packaging, documentation and coverage checks, then retains the verified release, container and Pages-build artifacts. Main pushes, pull requests into main and manually dispatched review branches use this verification graph; it has no automatic release or deployment effects. Pull requests skip the container image checks, which run after merge, and their runs cannot authorize a release. Documentation publication is a separate, explicitly dispatched action.
 
 The Cargo check compiles and installs the extracted source archive, then smoke-tests that installed executable. Its publication dry-run skips a second compilation only after those checks succeed, and requires the dry-run archive to be byte-identical to the installed source. Registry/package checks remain enabled. The separately authorized release workflow still performs its own credential-free compiling dry-run before any upload.
 

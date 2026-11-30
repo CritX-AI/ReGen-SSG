@@ -4,6 +4,7 @@
 
 - Final planned `regen-ssg` crate release. ReGen 1.x is no longer actively maintained, and the README now opens with that notice. Development has moved to [ReGen 2](https://github.com/CritX-AI/ReGen), a separate project that is not a drop-in `regen-ssg` upgrade; 1.x remains an option for a simple YAML/Tera static site generator.
 - Move the repository to `CritX-AI/ReGen-SSG`: the crate and VS Code extension metadata, README and documentation badges, release, CI and security links, generated source links and the container publication guard name it.
+- Run CI verification for pull requests into `main`, in a per-pull-request concurrency group that never displaces queued main runs; container image checks still run after merge.
 
 - Add `regen dev`: watch site inputs, rebuild source-annotated output into `.regen-dev/output` and serve it through a Caddy child bound to `127.0.0.1` with live reload, an error overlay that keeps the last good build, JSON events and stdin shutdown control.
 - Add Chromium and Firefox Manifest V3 extensions: Ctrl+Click opens the YAML line behind rendered text and Alt+Click opens the template line and column of an element; modifiers and the editor URL are configurable.

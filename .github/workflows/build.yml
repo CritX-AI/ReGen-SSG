@@ -3,14 +3,18 @@ name: ReGen verification and candidate preparation
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Main and dispatched runs stay serialized for candidate preparation. Each pull
+# request verifies in its own group, where a newer push supersedes older runs.
 concurrency:
-  group: regen-release
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('regen-pr-{0}', github.event.pull_request.number) || 'regen-release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
