@@ -51,7 +51,7 @@ Choose your target from [GitHub Releases](https://github.com/CritX-AI/ReGen-SSG/
 | Windows | x86_64 | `x86_64-pc-windows-msvc` | `.zip` |
 | Windows | ARM64 | `aarch64-pc-windows-msvc` | `.zip` |
 
-Archives use `regen-VERSION-TARGET` and the extension above. Linux needs GNU libc, not Alpine's musl; Windows may need the matching [Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+Archives use `regen-VERSION-TARGET` and the extension above. Linux needs GNU libc 2.35 or newer, not Alpine's musl; Windows may need the matching [Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
 
 <details id="archive-contents-and-notices">
 <summary>Archive contents and notices</summary>

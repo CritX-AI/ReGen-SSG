@@ -33,7 +33,9 @@ jobs:
             target: x86_64-unknown-linux-gnu
             python: python3
             executable: regen
-          - runner: ubuntu-24.04-arm
+          # glibc 2.35: GNU ld would make Rust's weak pidfd_spawnp/pidfd_getpid
+          # references a hard glibc 2.39 requirement when linking on Ubuntu 24.04.
+          - runner: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
             python: python3
             executable: regen
@@ -65,6 +67,11 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+      - name: Install Python 3.12 for the packaging scripts on Ubuntu 22.04
+        if: matrix.runner == 'ubuntu-22.04-arm'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
       - name: Install exact native Rust toolchain
         run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy --target '${{ matrix.target }}'
       - name: Fetch the locked dependency graph
@@ -77,6 +84,16 @@ jobs:
         run: cargo +1.99.1 test --frozen --all-targets --target '${{ matrix.target }}'
       - name: Build release binary
         run: cargo +1.99.1 build --frozen --release --target '${{ matrix.target }}'
+      - name: Keep the Linux binary loadable with the container's glibc 2.36
+        if: runner.os == 'Linux'
+        run: |
+          # Version references flagged WEAK are optional when the binary loads.
+          newest=$(readelf -V -W 'target/${{ matrix.target }}/release/${{ matrix.executable }}' \
+            | awk '$2 == "Name:" && $3 ~ /^GLIBC_2\./ && $5 != "WEAK" { split($3, v, "."); print v[2] }' | sort -n | tail -1)
+          if [ "${newest:-0}" -gt 36 ]; then
+            printf 'regen requires glibc 2.%s; Linux archives and containers support glibc 2.36\n' "$newest" >&2
+            exit 1
+          fi
       - name: Generate the example and compare deterministic output
         run: ${{ matrix.python }} scripts/smoke.py --binary 'target/${{ matrix.target }}/release/${{ matrix.executable }}' --target '${{ matrix.target }}' --site examples/minimal
       - name: Package binary and original dependency notices
