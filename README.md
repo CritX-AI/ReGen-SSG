@@ -11,7 +11,7 @@ ReGen is an opinionated, battle-tested static site generator written in Rust. Bl
 
 Write localized YAML, add [Tera](https://keats.github.io/tera/) HTML templates, and run `regen build`. Out comes a static site, with optional HTML, CSS and JavaScript minification in Rust. Core generation stays offline.
 
-## Release lines
+## Release statement
 
 **1.3.0 is the final planned `regen-ssg` crate release.** The 1.x line stays available for users who want a simple YAML/Tera static site generator, but it is no longer actively maintained.
 
@@ -56,11 +56,8 @@ Rather skip the compiler? Use [cargo-binstall](docs/releasing.md#cargo-binstall)
 
 ReGen already builds real sites:
 
-- **[LedAlert Field Manual](https://alert.critx.ai/)** — Documentation for LedAlert, another CritX project for spatial desktop notifications using WLED. [Documentation source](https://github.com/CritX-ai/LedAlert/tree/main/docs).
-- **[jan.toennemann.net](https://jan.toennemann.net/)** — a bilingual portfolio of values, photography, music and research.
 - **[ReGen's documentation](https://regen.critx.ai/legacy/)** — built by the tool it explains. [See the source](examples/build_docs.rs).
-- **[CritX Workflow Suite — Hephaestus](https://critx.ai/workflow/)** — a custom Rust [`PageParser`](docs/reference.md#additional-page-formats-rust-api) turns Markdown documentation into ReGen pages with source-linked protocol and artifact exploration. [Source repository](https://github.com/CritX-ai/critx-workflow).
-- **[CritX CERT — Ares⁻¹](https://critx.ai/cert/)** — reuses the workflow suite's Markdown parser extension and shared documentation shell for its independently versioned assessment-tool documentation. [Source repository](https://github.com/CritX-ai/critx-cert).
+- **[jan.toennemann.net](https://jan.toennemann.net/)** — a bilingual portfolio of values, photography, music and research.
 
 ## Architecture overview
 
