@@ -75,12 +75,22 @@ pub(crate) fn fake_caddy() -> PathBuf {
         .expect("build the fake_caddy test target with --all-targets")
 }
 
+/// A loopback port that no other test in this process has received. Windows can
+/// hand a just-released port out again; a test probing its own port would then
+/// reach another test's single-connection fake Caddy.
 fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+    static ISSUED: std::sync::Mutex<std::collections::BTreeSet<u16>> =
+        std::sync::Mutex::new(std::collections::BTreeSet::new());
+    loop {
+        let port = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        if ISSUED.lock().unwrap().insert(port) {
+            return port;
+        }
+    }
 }
 
 fn options(caddy: Option<&OsStr>, port: u16) -> DevOptions<'_> {
