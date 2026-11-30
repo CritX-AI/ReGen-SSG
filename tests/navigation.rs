@@ -1,5 +1,8 @@
 //! Source-map command boundary regressions.
 
+mod common;
+
+use common::tempdir;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -40,7 +43,7 @@ fn run_source_map(root: &Path, input: &[u8]) -> Output {
 
 #[test]
 fn source_map_cli_emits_only_versioned_json_on_success() {
-    let root = tempfile::tempdir().unwrap();
+    let root = tempdir();
     config(root.path());
     let output = run_source_map(root.path(), b"title: Hello\n");
     assert!(
@@ -67,7 +70,7 @@ fn source_map_cli_emits_only_versioned_json_on_success() {
 
 #[test]
 fn source_map_cli_reports_invalid_yaml_without_stdout() {
-    let root = tempfile::tempdir().unwrap();
+    let root = tempdir();
     config(root.path());
     let output = run_source_map(root.path(), b"title: [unterminated\n");
     assert!(!output.status.success());
@@ -77,13 +80,13 @@ fn source_map_cli_reports_invalid_yaml_without_stdout() {
 
 #[test]
 fn source_map_cli_reports_config_and_utf8_failures() {
-    let missing = tempfile::tempdir().unwrap();
+    let missing = tempdir();
     let output = run_source_map(missing.path(), b"title: Hello\n");
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
     assert!(String::from_utf8_lossy(&output.stderr).contains("regen.toml"));
 
-    let root = tempfile::tempdir().unwrap();
+    let root = tempdir();
     config(root.path());
     let output = run_source_map(root.path(), b"title: \xFF\n");
     assert!(!output.status.success());
@@ -93,7 +96,7 @@ fn source_map_cli_reports_config_and_utf8_failures() {
 
 #[test]
 fn source_map_cli_enforces_the_existing_text_bound() {
-    let root = tempfile::tempdir().unwrap();
+    let root = tempdir();
     config(root.path());
     let input = vec![b'a'; 8 * 1024 * 1024 + 1];
     let output = run_source_map(root.path(), &input);
@@ -105,7 +108,7 @@ fn source_map_cli_enforces_the_existing_text_bound() {
 #[cfg(target_os = "linux")]
 #[test]
 fn source_map_cli_reports_buffered_and_streaming_stdout_failures() {
-    let root = tempfile::tempdir().unwrap();
+    let root = tempdir();
     config(root.path());
     let large = format!("items: [{}]\n", "value,".repeat(256));
     for input in ["title: Hello\n", large.as_str()] {

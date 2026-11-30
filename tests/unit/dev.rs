@@ -135,6 +135,19 @@ fn next(receiver: &Receiver<Event>) -> Event {
     receiver.recv_timeout(Duration::from_secs(60)).unwrap()
 }
 
+/// The next event after further failures of the still-broken page. The first poll
+/// may detect the write made just before the dev server started (Windows directory
+/// metadata can lag) and rebuild the same failure; the repair must still build.
+fn next_after_page_failures(receiver: &Receiver<Event>) -> Event {
+    loop {
+        let event = next(receiver);
+        if event.0 != "failed" {
+            return event;
+        }
+        assert!(event.2.contains("index.yaml"), "{}", event.2);
+    }
+}
+
 fn state(root: &Path) -> serde_json::Value {
     serde_json::from_slice(&fs::read(root.join(".regen-dev/control/state.json")).unwrap()).unwrap()
 }
@@ -279,7 +292,7 @@ fn initial_failure_defers_caddy_until_a_successful_rebuild() {
     assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
 
     replace(temp.path(), &page, original);
-    assert_eq!(next(&receiver).0, "built");
+    assert_eq!(next_after_page_failures(&receiver).0, "built");
     let (kind, _, url) = next(&receiver);
     assert_eq!(
         (kind, url),
@@ -364,7 +377,7 @@ fn deferred_caddy_start_failures_are_reported() {
     assert_eq!((kind, generation), ("failed", 1));
     assert!(error.contains("index.yaml"), "{error}");
     replace(temp.path(), &page, original);
-    assert_eq!(next(&events).0, "built");
+    assert_eq!(next_after_page_failures(&events).0, "built");
     let error = handle.join().unwrap().unwrap_err();
     assert!(
         error.to_string().contains("Caddy exited unexpectedly"),

@@ -81,8 +81,13 @@ fn dev_event(site: &Path, profile: &str) -> serde_json::Value {
     );
     let event = serde_json::from_str(&line).unwrap();
     child.stdin.as_mut().unwrap().write_all(b"quit\n").unwrap();
-    drop(stdout);
-    assert!(child.wait().unwrap().success());
+    // Read until exit: a further event, such as a rebuild the first poll starts
+    // when Windows directory metadata lags, must not meet a closed pipe.
+    std::io::copy(&mut stdout, &mut std::io::sink()).unwrap();
+    let mut errors = String::new();
+    std::io::Read::read_to_string(&mut child.stderr.take().unwrap(), &mut errors).unwrap();
+    let status = child.wait().unwrap();
+    assert!(status.success(), "{status}: {errors}");
     event
 }
 
