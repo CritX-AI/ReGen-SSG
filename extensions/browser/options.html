@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ReGen Dev Inspector</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 1rem; min-width: 22rem; }
+    label { display: block; margin: 0 0 .75rem; }
+    select, input { display: block; width: 100%; box-sizing: border-box; margin-top: .25rem; font: inherit; }
+    p { color: #555; margin: .25rem 0 1rem; }
+  </style>
+</head>
+<body>
+  <label>Open content YAML with
+    <select id="content"></select>
+  </label>
+  <label>Open template with
+    <select id="template"></select>
+  </label>
+  <label>Editor URL
+    <input id="editorUrl" spellcheck="false">
+  </label>
+  <p>Placeholders: {root}, {file}, {absolute}, {line}, {column}. The default uses the ReGen VS Code extension; for VSCodium, use its <code>vscodium://</code> URI scheme. Example: <code>vscode://file/{absolute}:{line}:{column}</code>.</p>
+  <p id="status" role="status"></p>
+  <script src="resolve.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

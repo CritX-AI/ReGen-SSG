@@ -24,8 +24,8 @@ use serde_json::json;
 use url::Url;
 use walkdir::WalkDir;
 
-const REPOSITORY_URL: &str = "https://github.com/CritX-ai/ReGen";
-const DOCUMENTATION_URL: &str = "https://regen.critx.ai/";
+const REPOSITORY_URL: &str = "https://github.com/CritX-AI/ReGen-SSG";
+const DOCUMENTATION_URL: &str = "https://regen.critx.ai/legacy/";
 /// Complete set of authored documents that `site/pages.json` must route exactly once.
 const SOURCES: &[&str] = &[
     "README.md",
@@ -212,10 +212,14 @@ fn build(arguments: Arguments, options: &regen::BuildOptions<'_>) -> Result<()> 
         "critx-mark.svg",
         "github-mark.svg",
         "fonts/space-grotesk-latin-variable.woff2",
-        "fonts/ibm-plex-sans-latin-variable.woff2",
+        "fonts/chakra-petch-latin-600.woff2",
+        "fonts/chakra-petch-latin-700.woff2",
+        "fonts/manrope-latin-variable.woff2",
         "fonts/ibm-plex-mono-latin-400.woff2",
         "fonts/space-grotesk-ofl.txt",
         "fonts/ibm-plex-ofl.txt",
+        "fonts/chakra-petch-ofl.txt",
+        "fonts/manrope-ofl.txt",
         "fonts/provenance.json",
     ] {
         copy_source(

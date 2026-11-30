@@ -141,6 +141,11 @@ class SourceSafety(unittest.TestCase):
                 self.assertFalse(destination.exists())
                 self.assertFalse((self.directory / "outside").exists())
 
+    def test_windows_package_listing_compares_portable_names(self):
+        listing = "Cargo.toml\r\nsrc\\lib.rs\r\ntests\\unit\\dev.rs\r\n"
+        self.assertEqual(check_cargo.package_listing(listing), ["Cargo.toml", "src/lib.rs", "tests/unit/dev.rs"])
+        self.assertEqual(check_cargo.package_listing("src/lib.rs\n"), ["src/lib.rs"])
+
     def test_source_inventory_rejects_unreviewable_inputs(self):
         bundle = self.bundle
         included = [f"/{name}" for name in bundle.sources]
@@ -149,6 +154,26 @@ class SourceSafety(unittest.TestCase):
         for names in variants:
             with self.subTest(inventory=names), self.assertRaises(RuntimeError):
                 check_cargo.source_inventory({"package": {"include": names}})
+
+    def test_source_inventory_rejects_dev_provenance(self):
+        relative = "examples/minimal/.regen-dev/output/index.html"
+        generated = self.bundle.root / relative
+        generated.parent.mkdir(parents=True)
+        generated.write_text('<script id="regen-dev-source">private site path</script>')
+        included = [f"/{name}" for name in self.bundle.sources] + [f"/{relative}"]
+        with self.assertRaisesRegex(RuntimeError, "private, generated, or cache"):
+            check_cargo.source_inventory({"package": {"include": included}})
+
+    def test_explicit_inventory_cannot_authorize_private_design_state(self):
+        for relative in ("PRODUCT.md", "docs/Design.md", ".impeccable/design.json",
+                         "site/.impeccable-live/runtime.js", ".omp/config.json"):
+            with self.subTest(path=relative):
+                private = self.bundle.root / relative
+                private.parent.mkdir(parents=True, exist_ok=True)
+                private.write_text("private design context\n")
+                included = [f"/{name}" for name in self.bundle.sources] + [f"/{relative}"]
+                with self.assertRaisesRegex(RuntimeError, "private, generated, or cache"):
+                    check_cargo.source_inventory({"package": {"include": included}})
 
     def test_source_inventory_rejects_symlinked_files(self):
         bundle = self.bundle

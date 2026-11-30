@@ -16,7 +16,7 @@ import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLCHAIN = "1.98.1"
+TOOLCHAIN = "1.99.1"
 TARGETS = (
     "x86_64-unknown-linux-gnu",
     "aarch64-unknown-linux-gnu",
@@ -27,6 +27,12 @@ TARGETS = (
 )
 NOTICE = re.compile(r"^(licen[cs]e|copying|notice|copyright)(?:$|[-._])", re.IGNORECASE)
 LICENSE = re.compile(r"^(licen[cs]e|copying)(?:$|[-._])", re.IGNORECASE)
+EXAMPLE_GENERATED = ("dist", "review", ".regen-dev", ".regen-stage", ".regen-previous")
+
+
+def copy_example(source, destination):
+    """Copy only authored example inputs into a native release staging tree."""
+    shutil.copytree(source, destination, ignore=shutil.ignore_patterns(*EXAMPLE_GENERATED))
 
 
 def version():
@@ -241,7 +247,7 @@ def main():
         for document in ("LICENSE", "README.md", "CHANGELOG.md", "SECURITY.md", "CONTRIBUTING.md", "Cargo.lock"):
             shutil.copyfile(ROOT / document, package / document)
         shutil.copytree(ROOT / "docs", package / "docs")
-        shutil.copytree(ROOT / "examples" / "minimal", package / "examples" / "minimal", ignore=shutil.ignore_patterns("dist", "review", ".regen-stage", ".regen-previous"))
+        copy_example(ROOT / "examples" / "minimal", package / "examples" / "minimal")
         assets = package / "site" / "assets"
         assets.mkdir(parents=True)
         for asset in ("regen-logo.svg", "regen-logo-static.svg", "regen-mark.svg"):

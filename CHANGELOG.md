@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0
+
+- Final planned `regen-ssg` crate release. ReGen 1.x is no longer actively maintained. Development has moved to [ReGen 2](https://github.com/CritX-AI/ReGen), a separate project that is not a drop-in `regen-ssg` upgrade; 1.x remains an option for a simple YAML/Tera static site generator.
+- Move the repository to `CritX-AI/ReGen-SSG`: the crate and VS Code extension metadata, README and documentation badges, release, CI and security links, generated source links and the container publication guard name it.
+- Move the documentation to `https://regen.critx.ai/legacy/`; CI builds and checks the documentation artifact for that URL.
+- Make the dev tests and real-Caddy smoke deterministic on every CI platform: replace watched files atomically, keep the socket fixture below the macOS path limit, scope a Unix-only test import, stop the system Caddy service the CI package starts, accept a repeated failure while Windows directory metadata lags, read dev output until exit, and give source-map CLI tests canonical temporary directories.
+- Keep the aarch64 Linux binary loadable with glibc 2.35: Rust 1.99's weak `pidfd_spawnp`/`pidfd_getpid` references became a hard glibc 2.39 requirement when GNU ld linked on Ubuntu 24.04, which broke the arm64 container. Build it on Ubuntu 22.04, document the glibc 2.35 floor, and fail CI whenever a Linux binary hard-requires glibc newer than the container's 2.36.
+- Add `regen dev`: watch site inputs, rebuild source-annotated output into `.regen-dev/output` and serve it through a Caddy child bound to `127.0.0.1` with live reload, an error overlay that keeps the last good build, JSON events and stdin shutdown control.
+- Add Chromium and Firefox Manifest V3 extensions: Ctrl+Click opens the YAML line behind rendered text and Alt+Click opens the template line and column of an element; modifiers and the editor URL are configurable.
+- Add a dependency-free VS Code extension that starts and stops the dev server and opens files through a `vscode://critx.regen-ssg/open` handler limited to `content/` and `templates/` of sites in trusted workspace folders.
+- Add `serve_dev`, `DevOptions` and `DevEvent` to the Rust API; existing build APIs, `dist/` and `review/` output are unchanged.
+- Add deterministic extension packaging with closed manifest checks and a real-Caddy dev smoke script.
+- Keep provenance tied to the YAML bytes actually rendered; handle escaped Tera strings and HTML comments/raw-text elements without corrupting source annotations or injection.
+- Add the read-only `regen source-map` command and `index_source` Rust API for bounded YAML structural indexing; no build hooks, content writes or generated output.
+- Include all three deterministic extension archives in release candidates and checksums, with Node/Caddy verification gates and documented VSCodium installation.
+- Refine ReGen's existing animated copper-and-silver wordmark and monogram with a brighter teal signal, updated reading surfaces, Chakra Petch headings and Manrope prose. Preserve the recognizable artwork and motion concept, static reduced-motion and high-contrast print projections, and separately replaceable CritX branding; retain complete font licenses and file provenance.
+- Refresh the pinned Rust toolchain to 1.99.1, YAML parsers to 2.0.0, SHA2 to 0.11.1, HTML regression parser to 0.29.0, url to 2.5.9 (RUSTSEC-2026-0592), compatible direct dependencies, CI runtimes/actions and container digests. Preserve hexadecimal asset/manifest hashes. The known transitive rkyv advisory remains explicitly disclosed in the security policy, not suppressed or claimed fixed.
+
 ## 1.2.0
 
 - Add the statically supplied `PageParser` API for additional content formats, with the same translation, route, metadata and transactional-output checks as stock YAML.
@@ -17,7 +35,6 @@
 ## 1.1.1
 
 - Documentation: move grouped navigation from the sidebar to header panels, with hover on desktop and a raised mobile Documentation menu; make build-reference configuration headings shareable; align the CI and coverage badges; and straighten architecture routes with clearer node contrast.
-
 
 ## 1.1.0
 

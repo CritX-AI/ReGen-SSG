@@ -21,6 +21,7 @@ The suite builds small, real sites in isolated temporary directories. It checks:
 - **Transitions:** rebuilds, deleted pages and ownership checks.
 - **CLI:** the real executable, exit status, diagnostics and generated files.
 - **Translations:** translation completeness, translated routes and template context.
+- **Live editing:** exact template and YAML positions, dev page injection, rebuilds, failure state, the CLI event stream and Caddy start, failure and shutdown against a fake Caddy test target.
 
 ### Optional minifier features
 
@@ -53,13 +54,25 @@ The upstream APIs, test collections and issue trackers explain the engines and t
 
 HTML links pin the version used by ReGen; other test and issue links follow upstream development. Check `Cargo.lock` when investigating a bug—a fix upstream may not be in your binary yet.
 
+## Editor and browser extensions
+
+`node --test "extensions/**/*.test.js"` (Node 22 or newer) covers exact, unambiguous content resolution, separate content/template actions, gray unavailable-source highlights without navigation, the inert-page gate, editor URLs, Unicode source positions, the VS Code open validator with real junctions or symlinks, site discovery and the dev server controller. Language-switching checks cover typed key/index identity, caret boundaries, unsaved target positions, cancellation and real helper-process failures/limits. Rust tests exercise the read-only `source-map` parser and CLI, including malformed/ambiguous YAML and hook/output isolation. `python3 scripts/package_extensions.py` checks the closed manifest rules and writes deterministic archives; the Python suite checks boundary violations, archive tampering and candidate completeness.
+
+`python3 scripts/dev_smoke.py --binary PATH --caddy PATH` serves `examples/minimal` with a real Caddy 2, edits and breaks it, and checks reload state and shutdown. Node 22+ and Caddy 2 are required by the local release gate; the CI extension job also runs these checks. Candidate assembly regenerates extensions from the tested checkout and compares their complete archive bytes before including them in `SHA256SUMS`.
+
+For the final interactive check, install the packaged VSIX in an isolated trusted editor workspace and load the packaged inspector in Firefox and Chromium. Exercise start/stop, content/template modifier clicks, editor file positions, settings, live reload, failure display and recovery. Include repeated navigation labels: direct lookup bindings must open the actual authored value, not another occurrence of the same text. Icons, logos and hero graphics without YAML bindings must show gray for Ctrl and open nothing; Alt follows only a valid template annotation. Confirm ordinary links and controls still work. From the labeled language control, switch a nested field, compare languages side-by-side, repeat comparison to check group reuse, and check unsaved-buffer positions and cancellation. Unit tests and the HTTP smoke do not replace these application sessions.
+
 ## Distribution checks
 
 CI checks six native targets, Cargo installation, archive contents, dependency notices and independent documentation builds. Example downloads must match the same source package and appear in the release checksums. See [Distribution](releasing.md).
 
-Every CI verification run performs the complete native, feature, packaging, documentation and coverage checks, then retains the verified release, container and Pages-build artifacts. Main pushes and manually dispatched review branches use this verification graph; it has no automatic release or deployment effects. Documentation publication is a separate, explicitly dispatched action.
+Every CI verification run performs the complete native, feature, packaging, documentation and coverage checks, then retains the verified release, container and documentation artifacts. Main pushes, pull requests into main and manually dispatched review branches use this verification graph; it has no automatic release or deployment effects. Pull requests skip the container image checks, which run after merge, and their runs cannot authorize a release. Documentation publication is a separate maintainer action.
 
 The Cargo check compiles and installs the extracted source archive, then smoke-tests that installed executable. Its publication dry-run skips a second compilation only after those checks succeed, and requires the dry-run archive to be byte-identical to the installed source. Registry/package checks remain enabled. The separately authorized release workflow still performs its own credential-free compiling dry-run before any upload.
+
+Source packaging uses a closed, literal file inventory. Private design context (`PRODUCT.md`, `DESIGN.md`, `.impeccable/`), local assistant state and dev-runtime directories (`.regen-dev/`, `.regen-stage/`, `.regen-previous/`) are ignored and rejected by both the Cargo inventory checker and the staged-source gate—even if explicitly listed or force-staged. These guards cover named local state paths, not arbitrary confidential text; review source contents and any new public assets before publication.
+
+CI pins Rust 1.99.1, Node 24.22.1 and Caddy 2.11.7. The local extension checks remain compatible with Node 22+ and Caddy 2. The setup-node v7 action needs runners supporting its Node 24 runtime (runner 2.327.1 or newer); coverage 7.17.0 needs Python 3.11 or newer. Passing behavior and packaging checks does not fix the [known transitive advisory](../SECURITY.md#known-transitive-advisory) or certify license compliance. The pre-existing upstream notice-source gaps remain concisely disclosed and non-blocking, as in previous releases.
 
 Linux container checks inspect the complete archived payload and exercise site generation, replacement and deterministic output without network access and with a read-only root. The site is a writable mount. These checks do not establish registry availability, anonymous pull access or compatibility with every host runtime.
 
@@ -67,7 +80,7 @@ Linux container checks inspect the complete archived payload and exercise site g
 
 The target is **100% code coverage, earned through meaningful tests** of behavior, boundaries and failure recovery. Assertions should catch plausible bugs, rather than merely visit lines.
 
-[Open the latest main CI run](https://github.com/CritX-ai/ReGen/actions/workflows/build.yml?query=branch%3Amain) for results tied to a specific commit. Its **coverage** download contains JSON reports and annotated Rust source.
+[Open the latest main CI run](https://github.com/CritX-AI/ReGen-SSG/actions/workflows/build.yml?query=branch%3Amain) for results tied to a specific commit. Its **coverage** download contains JSON reports and annotated Rust source.
 
 Coverage includes production `src/` code and the CLI, excluding tests, the documentation builder and dependencies. All-features and no-default-feature runs are merged, covering hook execution and rejection of unavailable features. Both include ignored fault-injection tests. The required threshold is zero uncovered executable lines and source regions; the region metric combines executions of generic instantiations that share a source span.
 

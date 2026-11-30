@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "origin": "Unmodified font snapshots from the CritX brand font distribution.",
+  "origin": "Unmodified self-hosted WOFF2 snapshots; upstream sources and accompanying licenses are listed per file.",
   "license": "SIL Open Font License 1.1; original notices accompany the fonts.",
   "files": [
     {
@@ -11,11 +11,34 @@
       "license_file": "space-grotesk-ofl.txt"
     },
     {
-      "file": "ibm-plex-sans-latin-variable.woff2",
-      "sha256": "e2291e842cf5af167122a22881a740c7f2dda7716f1e8cd76680264f4a859470",
-      "family": "IBM Plex Sans",
-      "upstream": "https://github.com/IBM/plex",
-      "license_file": "ibm-plex-ofl.txt"
+      "file": "chakra-petch-latin-600.woff2",
+      "sha256": "4d6d5f0b31b3a471a843779c4ecada040e5bc291f96bca9805a94293fe8003fa",
+      "family": "Chakra Petch",
+      "weight": 600,
+      "upstream": "https://github.com/google/fonts/tree/main/ofl/chakrapetch",
+      "distribution": "https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700",
+      "license_file": "chakra-petch-ofl.txt",
+      "license_sha256": "13831d02389d917d22fcfa6c79f98f8acbf61d230add0e73a4d4dc5f3bfb9e56"
+    },
+    {
+      "file": "chakra-petch-latin-700.woff2",
+      "sha256": "3c2433eb167176cddcdb3eb2ea306d68c2a4ed4c6e78a0dc07b3853d8f6ae8e3",
+      "family": "Chakra Petch",
+      "weight": 700,
+      "upstream": "https://github.com/google/fonts/tree/main/ofl/chakrapetch",
+      "distribution": "https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700",
+      "license_file": "chakra-petch-ofl.txt",
+      "license_sha256": "13831d02389d917d22fcfa6c79f98f8acbf61d230add0e73a4d4dc5f3bfb9e56"
+    },
+    {
+      "file": "manrope-latin-variable.woff2",
+      "sha256": "e310b55a7fd9677f5e3555e6c6c4d064fa1f1d24393f0ddbe217cea12a8c432f",
+      "family": "Manrope",
+      "weights": [400, 700],
+      "upstream": "https://github.com/google/fonts/tree/main/ofl/manrope",
+      "distribution": "https://fonts.googleapis.com/css2?family=Manrope:wght@400..700",
+      "license_file": "manrope-ofl.txt",
+      "license_sha256": "58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b"
     },
     {
       "file": "ibm-plex-mono-latin-400.woff2",

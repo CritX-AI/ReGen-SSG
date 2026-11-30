@@ -247,6 +247,27 @@ fn manifest_requires_an_existing_tree_and_preserves_an_existing_marker() {
 }
 
 #[test]
+fn final_byte_digests_match_fixed_sha256_vectors_across_read_boundaries() {
+    // Fixed vectors, not expectations computed with the same hash dependency.
+    for (bytes, expected) in [
+        (
+            b"".as_slice(),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        (
+            b"abc".as_slice(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        ),
+    ] {
+        for chunk in [1, 2, 64] {
+            let digest = file_digest(bytes, &mut [0; 64][..chunk]).unwrap();
+            assert_eq!(digest.sha256, expected);
+            assert_eq!(digest.bytes, bytes.len() as u64);
+        }
+    }
+}
+
+#[test]
 fn digest_read_errors_cannot_produce_a_valid_empty_file_digest() {
     let directory = tempdir();
     let file = File::create(directory.path().join("write-only")).unwrap();

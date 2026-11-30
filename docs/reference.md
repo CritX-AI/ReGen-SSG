@@ -24,6 +24,40 @@ Omit `--site` to build the current directory. The default `release` profile writ
 
 The four `--minify-*` switches take `true` or `false`; `--regression-checks` also accepts `warn`. `--review` is a flag. CLI overrides apply last and leave `regen.toml` unchanged. Profiles cannot override `site.base_url`.
 
+### Live editing server
+
+```sh
+regen dev --site my-site
+```
+
+`regen dev` builds the selected profile into `.regen-dev/output/` with source annotations, then starts Caddy on the loopback port and rebuilds when watched inputs change. See [live editing](guide.md#live-editing) for the browser and VS Code workflow.
+
+| `regen dev` option | Value / default | Effect |
+| --- | --- | --- |
+| `--site` | Path; `.` | Directory containing `regen.toml` |
+| `--profile` | Profile name; `dev` | Settings for dev output; hooks never run |
+| `--port` | Port; `8000` | Serve `http://127.0.0.1:PORT/`, which also replaces `site.base_url` in dev pages |
+| `--caddy` | Program; `caddy` | Caddy executable, run as `caddy run --config .regen-dev/control/Caddyfile --adapter caddyfile` |
+| `--no-serve` | No value | Watch and rebuild without starting Caddy |
+| `--control-stdin` | No value | Stop cleanly when stdin closes or reads a `quit` line |
+| `--json` | No value | Print one JSON object per event: `built`, `failed` or `serving` |
+
+The generated Caddyfile disables Caddy's admin API, binds only `127.0.0.1`, sends `Cache-Control: no-store` and maps `/__regen/` to `.regen-dev/control/`, which holds the reload client and `state.json` (`generation`, `ok`, `error`). Inputs are polled every 250 ms by path, size and modification time. Ctrl+C stops both processes in a terminal; editor integrations should use `--control-stdin`.
+
+Rust applications can call `regen::serve_dev(&Path, &DevOptions, &AtomicBool, &mut dyn FnMut(DevEvent))`; it returns after the stop flag is set and Caddy is terminated.
+
+### Read-only YAML source index
+
+```sh
+regen source-map --site my-site < my-site/content/en/pages/index.yaml
+```
+
+`source-map` reads one UTF-8 YAML buffer from standard input, up to 8 MiB, and emits a JSON object with `format: 1`, configured `languages` (`code`, `name`) and `nodes`. It reads `regen.toml` but does not build, run hooks, save content or create output.
+
+Each node has a typed `path` (string mapping keys and integer sequence indexes), a `kind` (`scalar`, `mapping`, `sequence` or `alias`) and `start`, `value` and exclusive `end` positions. Positions are 1-based Unicode-scalar line/column pairs. `start` includes the mapping key; `value` locates the value token, or the key for an implicit null. The root has an empty path. Quoted keys, flow/block collections, block scalars, aliases and CRLF are supported; malformed, empty, multi-document, duplicate-key and nonscalar-key documents fail explicitly.
+
+The editor uses this index to [switch or compare content languages](guide.md#switch-content-language) without depending on translated text or matching line numbers. Rust callers can use `regen::index_source(&Path, &str)` and `SourceIndex`; `SOURCE_TEXT_LIMIT` exposes the shared input bound.
+
 ### Review the final profile
 
 `regen build --profile release --review` keeps release settings and hooks but writes `review/`; substitute a custom profile name when needed. Core generation leaves `dist/` untouched. Templates, the manifest and the hook environment still report the selected profile, with review output enabled.
@@ -400,7 +434,7 @@ Processing depends on the selected profile, overrides and compiled-in features:
 | Whole asset tree | `assets/<sha256>/`, preserving relative paths, whether minified or not |
 | `public/` | Unchanged bytes and stable paths |
 
-One changed asset changes the whole asset-tree URL. ReGen also writes `sitemap.xml` and `regen-manifest.json`. There is no bundling, remote fetching, transpilation, source-map generation or image processing.
+One changed asset changes the whole asset-tree URL. ReGen also writes `sitemap.xml` and `regen-manifest.json`. There is no bundling, remote fetching, transpilation, JavaScript/CSS source-map generation or image processing.
 
 JS preserves legal comments, including trailing notices; review the [grammar and compression risks](#javascript-options) before enabling it. Compute CSP hashes from final output.
 

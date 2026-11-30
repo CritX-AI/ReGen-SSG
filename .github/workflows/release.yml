@@ -63,7 +63,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Download the retained complete candidate from this commit's build
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-bundle
           path: release-artifacts
@@ -76,10 +76,10 @@ jobs:
         run: python3 scripts/release.py --directory release-artifacts --commit "$CANDIDATE_SHA" --operation authorize --candidate-run "$CANDIDATE_RUN"
       - name: Install exact Rust toolchain without publication credentials
         if: inputs.operation == 'publish-crate'
-        run: rustup toolchain install 1.98.1 --profile minimal
+        run: rustup toolchain install 1.99.1 --profile minimal
       - name: Fetch original locked dependencies without publication credentials
         if: inputs.operation == 'publish-crate'
-        run: cargo +1.98.1 fetch --locked
+        run: cargo +1.99.1 fetch --locked
       - name: Dry-run original Cargo source without publication credentials
         if: inputs.operation == 'publish-crate'
         run: python3 scripts/release.py --directory release-artifacts --commit "$CANDIDATE_SHA" --operation check-publish
@@ -134,7 +134,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Download the retained complete candidate from this commit's build
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-bundle
           path: release-artifacts
@@ -146,7 +146,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release.py --directory release-artifacts --commit "$CANDIDATE_SHA" --operation authorize --candidate-run "$CANDIDATE_RUN"
       - name: Download both retained native container images from the original candidate run
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: container-*
           path: container-artifacts
@@ -204,7 +204,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Download the retained complete candidate from this commit's build
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-bundle
           path: release-artifacts
@@ -217,7 +217,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release.py --directory release-artifacts --commit "$CANDIDATE_SHA" --operation authorize-pages --candidate-run "$CANDIDATE_RUN"
       - name: Download the exact original Pages artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ steps.pages-source.outputs.pages_artifact_id }}
           path: pages-artifact
@@ -226,7 +226,7 @@ jobs:
           merge-multiple: true
           digest-mismatch: error
       - name: Re-upload only the original Pages tarball
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-pages
           path: pages-artifact/artifact.tar

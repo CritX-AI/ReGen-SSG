@@ -13,12 +13,14 @@ import tempfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLCHAIN = "1.98.1"
+TOOLCHAIN = "1.99.1"
 GENERATED = {"Cargo.toml.orig", ".cargo_vcs_info.json"}
 FORBIDDEN = {
-    ".cargo", ".git", ".github", ".regen-stage", ".regen-previous",
+    ".cargo", ".git", ".github", ".regen-dev", ".regen-stage", ".regen-previous",
     "__pycache__", "dist", "review", "node_modules", "private", "release-artifacts",
     "target", "website-data", "website_data",
+    ".impeccable", ".impeccable-live", ".impeccable-live.json", ".omp", ".maintainer",
+    "product.md", "design.md",
 }
 
 
@@ -50,6 +52,11 @@ def source_inventory(manifest):
     if not required <= sources.keys():
         raise RuntimeError(f"source inventory omits required package inputs: {sorted(required - sources.keys())}")
     return sources
+
+
+def package_listing(output):
+    """Cargo lists package paths with native separators; compare portable `/` names."""
+    return [name.replace("\\", "/") for name in output.splitlines()]
 
 
 def check_names(names, sources):
@@ -142,7 +149,7 @@ def main():
         command = [*cargo, "package", "--frozen", "--target-dir", str(work / "package-target")]
         if args.allow_dirty:
             command.append("--allow-dirty")
-        listed = subprocess.check_output([*command, "--list"], cwd=ROOT, text=True).splitlines()
+        listed = package_listing(subprocess.check_output([*command, "--list"], cwd=ROOT, text=True))
         if len(listed) != len(set(listed)):
             raise RuntimeError("Cargo listed duplicate package files")
         check_names(set(listed), sources)

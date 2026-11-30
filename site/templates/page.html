@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#05070a">
+  <meta name="theme-color" content="#08090c">
   <title>{{ page.title }} — ReGen documentation</title>
   <meta name="description" content="{{ page.description }}">
   <link rel="canonical" href="{{ canonical_url }}">
@@ -12,8 +12,8 @@
   <link rel="alternate" hreflang="{{ alternate.code }}" href="{{ alternate.url }}">
   {% endfor %}
   <link rel="icon" href="{{ site_root }}brand/regen-mark.svg" type="image/svg+xml">
-  <link rel="preload" href="{{ asset_base }}/fonts/space-grotesk-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="{{ asset_base }}/fonts/ibm-plex-sans-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{ asset_base }}/fonts/chakra-petch-latin-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{ asset_base }}/fonts/manrope-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ asset_base }}/docs.css">
 </head>
 <body{% if page.slug == "" %} class="home-page"{% endif %}>
@@ -114,11 +114,11 @@
             <span class="lead-curtain-fact">An opinionated, battle-tested static site generator in Rust.</span>
           </p>
           <p class="release-badges">
-            <a href="https://github.com/CritX-ai/ReGen/releases/latest"><img src="https://img.shields.io/github/v/release/CritX-ai/ReGen?label=GitHub&amp;style=flat-square" alt="GitHub release" height="20"></a>
+            <a href="https://github.com/CritX-AI/ReGen-SSG/releases/latest"><img src="https://img.shields.io/github/v/release/CritX-AI/ReGen-SSG?label=GitHub&amp;style=flat-square" alt="GitHub release" height="20"></a>
             <a href="https://crates.io/crates/regen-ssg"><img src="https://img.shields.io/crates/v/regen-ssg?label=crates.io&amp;style=flat-square" alt="crates.io release" height="20"></a>
             <a href="https://github.com/orgs/CritX-ai/packages/container/package/regen-ssg"><img src="https://img.shields.io/badge/GHCR-container-blue?logo=github&amp;style=flat-square" alt="GHCR container image" height="20"></a>
-            <a href="https://github.com/CritX-ai/ReGen/actions/workflows/build.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/CritX-ai/ReGen/build.yml?branch=main&amp;label=CI&amp;style=flat-square" alt="CI status for main" height="20"></a>
-            <a href="https://github.com/CritX-ai/ReGen/actions/workflows/build.yml?query=branch%3Amain"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fregen.critx.ai%2Fcoverage.json&amp;style=flat-square" alt="Rust line coverage from verified main CI" height="20"></a>
+            <a href="https://github.com/CritX-AI/ReGen-SSG/actions/workflows/build.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/CritX-AI/ReGen-SSG/build.yml?branch=main&amp;label=CI&amp;style=flat-square" alt="CI status for main" height="20"></a>
+            <a href="https://github.com/CritX-AI/ReGen-SSG/actions/workflows/build.yml?query=branch%3Amain"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fregen.critx.ai%2Flegacy%2Fcoverage.json&amp;style=flat-square" alt="Rust line coverage from verified main CI" height="20"></a>
           </p>
           {% endif %}
         </header>

@@ -40,7 +40,7 @@ regen --version
 
 ## Native binaries
 
-Choose your target from [GitHub Releases](https://github.com/CritX-ai/ReGen/releases), verify `SHA256SUMS`, unpack, and put `regen` on your `PATH`.
+Choose your target from [GitHub Releases](https://github.com/CritX-AI/ReGen-SSG/releases), verify `SHA256SUMS`, unpack, and put `regen` on your `PATH`.
 
 | System | CPU | Target | Archive |
 | --- | --- | --- | --- |
@@ -51,7 +51,7 @@ Choose your target from [GitHub Releases](https://github.com/CritX-ai/ReGen/rele
 | Windows | x86_64 | `x86_64-pc-windows-msvc` | `.zip` |
 | Windows | ARM64 | `aarch64-pc-windows-msvc` | `.zip` |
 
-Archives use `regen-VERSION-TARGET` and the extension above. Linux needs GNU libc, not Alpine's musl; Windows may need the matching [Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+Archives use `regen-VERSION-TARGET` and the extension above. Linux needs GNU libc 2.35 or newer, not Alpine's musl; Windows may need the matching [Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
 
 <details id="archive-contents-and-notices">
 <summary>Archive contents and notices</summary>
@@ -64,6 +64,28 @@ Archives use `regen-VERSION-TARGET` and the extension above. Linux needs GNU lib
 **Before redistributing:** read the [known dependency notice-source gaps](license.md#dependency-notice-provenance). Retained notices and checksums do not certify license compliance.
 
 </details>
+
+## Editor and browser extensions
+
+The [release assets](https://github.com/CritX-AI/ReGen-SSG/releases/tag/v1.3.0) include three optional extensions, covered by the same `SHA256SUMS` as the binaries. ReGen and [Caddy 2](https://caddyserver.com/docs/install) are separate prerequisites for live editing.
+
+| Application | Archive | Local installation |
+| --- | --- | --- |
+| Chromium | `regen-dev-inspector-chromium-1.3.0.zip` | Extract it, open `chrome://extensions`, enable Developer mode and choose Load unpacked. |
+| Firefox | `regen-dev-inspector-firefox-1.3.0.zip` | Open `about:debugging`, choose This Firefox → Load Temporary Add-on and select the ZIP. |
+| VS Code / VSCodium | `regen-ssg-1.3.0.vsix` | Run `code --install-extension regen-ssg-1.3.0.vsix` or `codium --install-extension regen-ssg-1.3.0.vsix`. |
+
+Firefox temporary add-ons last until the browser exits. These archives do not imply signed browser-store or editor-marketplace listings.
+
+Open your site in a trusted editor workspace and run **ReGen: Start Dev Server**. The inspector defaults to Ctrl+Click for content and Alt+Click for templates. Its options let you choose distinct modifiers and an editor URL. VSCodium uses:
+
+```text
+vscodium://critx.regen-ssg/open?root={root}&file={file}&line={line}&column={column}
+```
+
+The VS Code default uses the same URL with `vscode://`. See [live editing](guide.md#live-editing) for source-mapping limits and why dev output must not be deployed.
+
+For multilingual content, place the cursor on a YAML field and click **Content languages / Switch / Compare** in the status bar. **ReGen: Switch Content Language** opens one counterpart; **ReGen: Compare Content Languages** opens selected counterparts in editable side-by-side groups. Both resolve the same key/index path from current unsaved buffers without saving or translating text. They require the 1.3.0 extension and executable, but not a running dev server or Caddy.
 
 ## Container image
 
@@ -85,7 +107,7 @@ podman run --rm --network none --read-only \
   --read-only-tmpfs=false \
   --userns keep-id --user "$(id -u):$(id -g)" \
   -v "$PWD:/site:rw,Z" \
-  ghcr.io/critx-ai/regen-ssg:v1.2.0
+  ghcr.io/critx-ai/regen-ssg:v1.3.0
 ```
 
 Use rootless Podman. `keep-id` preserves your user identity; `:Z` gives SELinux a private mount label.
@@ -98,7 +120,7 @@ Use rootless Podman. `keep-id` preserves your user identity; `:Z` gives SELinux 
 docker run --rm --network none --read-only \
   --user "$(id -u):$(id -g)" \
   -v "$PWD:/site:rw" \
-  ghcr.io/critx-ai/regen-ssg:v1.2.0
+  ghcr.io/critx-ai/regen-ssg:v1.3.0
 ```
 
 The user mapping avoids root-owned output files. Docker Desktop users can omit `--user`.
@@ -118,8 +140,8 @@ Official images have hooks disabled. For CI jobs that need [trusted build hooks]
 Save this as `Containerfile` in its own directory. The compiler and ReGen release are pinned for repeatable CI builds:
 
 ```dockerfile
-FROM docker.io/library/rust:1.98.1-bookworm@sha256:9a73a5088750b4c95158ab26629c854c3d6fc4b173cb7bc8079ad252d8ed7bfa
-RUN cargo install regen-ssg --version 1.2.0 --locked --features hooks
+FROM docker.io/library/rust:1.99.1-bookworm@sha256:48b7f435b8fc6378ce43b44f15e3a47fd8919b2825f835c39bd4bd3da50af5b8
+RUN cargo install regen-ssg --version 1.3.0 --locked --features hooks
 WORKDIR /site
 USER 65532:65532
 ENTRYPOINT ["regen"]
@@ -136,6 +158,6 @@ This custom image retains Rust and the downloaded crate sources. Add any other t
 
 ## Optional example
 
-Download the bilingual example as a [ZIP](https://github.com/CritX-ai/ReGen/releases/download/v1.2.0/regen-example-1.2.0.zip) or [tar.gz](https://github.com/CritX-ai/ReGen/releases/download/v1.2.0/regen-example-1.2.0.tar.gz). Both unpack to `regen-example-1.2.0/` and contain the [minimal site](../examples/minimal) plus `LICENSE`.
+Download the bilingual example as a [ZIP](https://github.com/CritX-AI/ReGen-SSG/releases/download/v1.3.0/regen-example-1.3.0.zip) or [tar.gz](https://github.com/CritX-AI/ReGen-SSG/releases/download/v1.3.0/regen-example-1.3.0.tar.gz). Both unpack to `regen-example-1.3.0/` and contain the [minimal site](../examples/minimal) plus `LICENSE`.
 
-Verify the download against the [release's `SHA256SUMS`](https://github.com/CritX-ai/ReGen/releases/tag/v1.2.0), then follow the [quickstart](../README.md#quickstart) and [authoring guide](guide.md).
+Verify the download against the [release's `SHA256SUMS`](https://github.com/CritX-AI/ReGen-SSG/releases/tag/v1.3.0), then follow the [quickstart](../README.md#quickstart) and [authoring guide](guide.md).

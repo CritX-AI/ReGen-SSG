@@ -72,6 +72,26 @@ class StagedInputs(unittest.TestCase):
             pre_commit.export_tree(self.root, self.git("write-tree"), self.root / "snapshot")
         self.assertEqual(private.read_text(), "not part of the commit\n")
 
+    def test_private_local_state_is_rejected_even_when_force_staged(self):
+        for name in ("PRODUCT.md", "design.md", ".impeccable/design.json",
+                     "site/.impeccable-live/runtime.js", ".omp/config.json",
+                     "examples/minimal/.regen-dev/output/index.html",
+                     "site/.regen-stage/index.html", "site/.regen-previous/index.html"):
+            with self.subTest(path=name):
+                self.git("read-tree", "--empty")
+                private = self.root / name
+                private.parent.mkdir(parents=True, exist_ok=True)
+                private.write_text("private source context\n")
+                exclude = self.root / ".git/info/exclude"
+                exclude.parent.mkdir(exist_ok=True)
+                exclude.write_text(f"/{name}\n")
+                self.git("add", "--force", "--", name)
+                tree = self.git("write-tree")
+                destination = self.root / "snapshot"
+                with self.assertRaises(RuntimeError):
+                    pre_commit.export_tree(self.root, tree, destination)
+                self.assertFalse(destination.exists())
+
     def test_installer_preserves_existing_hook_and_shared_configuration(self):
         hook = self.root / ".git/hooks/pre-commit"
         hook.parent.mkdir(exist_ok=True)
@@ -108,6 +128,7 @@ class ContainerGate(unittest.TestCase):
 
             with patch.dict(os.environ, {"REGEN_CONTAINER_RUNTIME": "podman",
                                          "PATH": str(work) + os.pathsep + os.environ["PATH"]}), \
+                    patch.object(pre_commit.shutil, "which", return_value="caddy"), \
                     patch.object(pre_commit.subprocess, "check_output", return_value=f"host: {target}\n"), \
                     patch.object(pre_commit.subprocess, "run", side_effect=native_checks):
                 with self.assertRaises(subprocess.CalledProcessError) as failure:

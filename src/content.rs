@@ -14,6 +14,7 @@ use serde_json::Value;
 
 use crate::config::Config;
 use crate::files::{PathCases, portable_path, read_text, visit_tree};
+use crate::source_map::{self, SourceEntry};
 
 /// Complete translation set, validated for cross-locale IDs and route uniqueness.
 pub(crate) struct Content {
@@ -87,6 +88,10 @@ pub(crate) struct Page {
     pub slug: String,
     /// Free-form template values without weakening the page metadata schema.
     pub data: BTreeMap<String, Value>,
+    /// Portable source path relative to `content/`; dev provenance only, never
+    /// part of the template context.
+    #[serde(skip)]
+    pub source: String,
 }
 
 fn parser_extensions(parser: Option<&dyn PageParser>) -> Result<BTreeSet<String>> {
@@ -124,6 +129,16 @@ impl Content {
         Self::load_with_parser(root, config, None)
     }
 
+    /// Load content and retain indexed YAML entries for dev provenance.
+    pub(crate) fn load_dev(
+        root: &Path,
+        config: &Config,
+    ) -> Result<(Self, BTreeMap<String, Vec<SourceEntry>>)> {
+        let mut sources = BTreeMap::new();
+        let content = Self::load_with_parser_and_sources(root, config, None, Some(&mut sources))?;
+        Ok((content, sources))
+    }
+
     /// Load locale content with an optional statically supplied page parser.
     ///
     /// Returns errors for invalid layout or page metadata, unsafe paths, reserved
@@ -132,6 +147,15 @@ impl Content {
         root: &Path,
         config: &Config,
         parser: Option<&dyn PageParser>,
+    ) -> Result<Self> {
+        Self::load_with_parser_and_sources(root, config, parser, None)
+    }
+
+    fn load_with_parser_and_sources(
+        root: &Path,
+        config: &Config,
+        parser: Option<&dyn PageParser>,
+        mut sources: Option<&mut BTreeMap<String, Vec<SourceEntry>>>,
     ) -> Result<Self> {
         let extensions = parser_extensions(parser)?;
         let content_root = root.join("content");
@@ -189,7 +213,10 @@ impl Content {
                 .expect("content_files validates configured locales");
             let locale_path = components.as_path();
             if locale_path == Path::new("site.yaml") {
-                locale.site = read_yaml(path)?;
+                let text = read_text(path)?;
+                index_dev_yaml(&relative_path, &text, &mut sources)?;
+                let site = read_yaml_text(path, &text)?;
+                locale.site = site;
                 continue;
             }
             let page_path = locale_path
@@ -209,7 +236,15 @@ impl Content {
                     id
                 );
             }
-            let page = read_page(path, &id, is_yaml, parser, code, &relative_path)?;
+            let page = read_page(
+                path,
+                &id,
+                is_yaml,
+                parser,
+                code,
+                &relative_path,
+                &mut sources,
+            )?;
             validate_page(&page).with_context(|| format!("invalid page {}", path.display()))?;
 
             if code == config.site.default_language
@@ -408,12 +443,16 @@ fn read_page(
     parser: Option<&dyn PageParser>,
     language: &str,
     relative_path: &str,
+    sources: &mut Option<&mut BTreeMap<String, Vec<SourceEntry>>>,
 ) -> Result<Page> {
+    let text = read_text(path)?;
+    if is_yaml {
+        index_dev_yaml(relative_path, &text, sources)?;
+    }
     let source = if is_yaml {
-        read_yaml_page(path)?
+        read_yaml_page(path, &text)?
     } else {
         let parser = parser.expect("validated custom extensions require a registered parser");
-        let text = read_text(path)?;
         parser
             .parse(PageInput {
                 relative_path,
@@ -423,11 +462,24 @@ fn read_page(
             })
             .with_context(|| format!("cannot parse page {}", path.display()))?
     };
-    Ok(resolve_page(source, id))
+    Ok(resolve_page(source, id, relative_path))
+}
+
+fn index_dev_yaml(
+    relative_path: &str,
+    text: &str,
+    sources: &mut Option<&mut BTreeMap<String, Vec<SourceEntry>>>,
+) -> Result<()> {
+    if let Some(sources) = sources.as_deref_mut() {
+        let file = format!("content/{relative_path}");
+        let entries = source_map::index_yaml(&file, text)?;
+        sources.insert(file, entries);
+    }
+    Ok(())
 }
 
 /// Deserialize authored metadata separately so only an omitted slug uses the filename.
-fn read_yaml_page(path: &Path) -> Result<ParsedPage> {
+fn read_yaml_page(path: &Path, text: &str) -> Result<ParsedPage> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct PageSource {
@@ -449,7 +501,7 @@ fn read_yaml_page(path: &Path) -> Result<ParsedPage> {
         String::deserialize(deserializer).map(Some)
     }
 
-    let source: PageSource = read_yaml(path)?;
+    let source: PageSource = read_yaml_text(path, text)?;
     Ok(ParsedPage {
         title: source.title,
         description: source.description,
@@ -459,7 +511,7 @@ fn read_yaml_page(path: &Path) -> Result<ParsedPage> {
     })
 }
 
-fn resolve_page(source: ParsedPage, id: &str) -> Page {
+fn resolve_page(source: ParsedPage, id: &str, relative_path: &str) -> Page {
     Page {
         title: source.title,
         description: source.description,
@@ -471,6 +523,7 @@ fn resolve_page(source: ParsedPage, id: &str) -> Page {
                 .to_owned()
         }),
         data: source.data,
+        source: relative_path.to_owned(),
     }
 }
 
@@ -488,14 +541,13 @@ fn validate_page(page: &Page) -> Result<()> {
     Ok(())
 }
 
-fn read_yaml<T: DeserializeOwned>(path: &Path) -> Result<T> {
-    let text = read_text(path)?;
+fn read_yaml_text<T: DeserializeOwned>(path: &Path, text: &str) -> Result<T> {
     // Keep the parser's default document and alias resource limits. Includes
     // and other unsupported tags are errors, never filesystem or network reads.
     let options = serde_saphyr::options! {
         duplicate_keys: serde_saphyr::DuplicateKeyPolicy::Error,
         reject_unsupported_tags: true,
     };
-    serde_saphyr::from_str_with_options(&text, options)
+    serde_saphyr::from_str_with_options(text, options)
         .with_context(|| format!("invalid YAML in {}", path.display()))
 }

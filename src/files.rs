@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
 /// Per-file UTF-8 input bound; binary assets are streamed without this text limit.
-const TEXT_LIMIT: u64 = 8 * 1024 * 1024;
+pub(crate) const TEXT_LIMIT: u64 = 8 * 1024 * 1024;
 
 /// Keep path components portable without changing their authored case.
 pub(crate) fn portable_path(path: &str) -> Result<()> {

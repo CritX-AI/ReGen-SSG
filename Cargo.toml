@@ -1,14 +1,14 @@
 [package]
 name = "regen-ssg"
-version = "1.2.0"
+version = "1.3.0"
 edition = "2024"
-rust-version = "1.98.1"
+rust-version = "1.99.1"
 description = "Opinionated, reproducible multilingual static site generation with Tera and YAML"
 license = "WTFPL"
 readme = "README.md"
-repository = "https://github.com/CritX-ai/ReGen"
-homepage = "https://regen.critx.ai/"
-documentation = "https://regen.critx.ai/"
+repository = "https://github.com/CritX-AI/ReGen-SSG"
+homepage = "https://regen.critx.ai/legacy/"
+documentation = "https://regen.critx.ai/legacy/"
 keywords = ["static-site", "multilingual", "tera", "reproducible"]
 categories = ["command-line-utilities", "web-programming"]
 # Root-anchored, literal public files only: no generated output, recovery state,
@@ -22,21 +22,75 @@ include = [
     "/CHANGELOG.md",
     "/CONTRIBUTING.md",
     "/SECURITY.md",
+    "/licenses/supplemental.json",
+    "/licenses/supplemental/non-oxc/escape-simd-4f54347555d2/DECLARATION.txt",
+    "/licenses/supplemental/non-oxc/escape-simd-4f54347555d2/SONIC-ATTRIBUTION.txt",
+    "/licenses/supplemental/non-oxc/escape-simd-4f54347555d2/SONIC-SIMD-ATTRIBUTION.txt",
+    "/licenses/supplemental/non-oxc/lightningcss-c7fc5a10120b/LICENSE",
+    "/licenses/supplemental/non-oxc/minify-html-299cdd3ff2da/LICENSE",
+    "/licenses/supplemental/non-oxc/nugine-simd/LICENSE",
+    "/licenses/supplemental/non-oxc/parcel-source-map-a136bd6ba9f1/AUTHORS.txt",
+    "/licenses/supplemental/non-oxc/parcel-source-map-a136bd6ba9f1/DECLARATION.txt",
+    "/licenses/supplemental/non-oxc/r-efi-7e1b0322d31d/AUTHORS",
+    "/licenses/supplemental/non-oxc/r-efi-97b55bed1c2c/AUTHORS",
+    "/licenses/supplemental/non-oxc/seahash-94b632aeac09/AUTHORS.txt",
+    "/licenses/supplemental/non-oxc/seahash-94b632aeac09/DECLARATION.txt",
+    "/licenses/supplemental/non-oxc/selectors-34d25f741765/DECLARATION.txt",
+    "/licenses/supplemental/non-oxc/selectors-34d25f741765/LICENSE",
+    "/licenses/supplemental/non-oxc/selectors-34d25f741765/SOURCE-NOTICE.txt",
+    "/licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/ACKNOWLEDGEMENT.txt",
+    "/licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/LICENSE",
+    "/licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-rust",
+    "/licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-simdjson",
+    "/licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-sonic",
+    "/licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-sonic_cpp",
+    "/licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-yyjson",
+    "/licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/serde_json/LICENSE-APACHE",
+    "/licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/serde_json/LICENSE-MIT",
+    "/licenses/supplemental/non-oxc/tera-6ead3c0ffa1e/LICENSE",
+    "/licenses/supplemental/oxc-0.95.0/LICENSE",
+    "/licenses/supplemental/oxc-0.95.0/NOTICE-oxc_allocator-raw_vec",
+    "/licenses/supplemental/oxc-0.95.0/NOTICE-oxc_allocator-vec2",
+    "/licenses/supplemental/oxc-0.95.0/NOTICE-oxc_diagnostics-service",
+    "/licenses/supplemental/oxc-0.95.0/NOTICE-oxc_ecmascript-Boa",
+    "/licenses/supplemental/oxc-0.95.0/NOTICE-oxc_ecmascript-url-dec",
+    "/licenses/supplemental/oxc-0.95.0/NOTICE-oxc_ecmascript-url-enc",
+    "/licenses/supplemental/oxc-0.95.0/THIRD-PARTY-LICENSE",
+    "/licenses/supplemental/oxc-0.95.0/third-party/boa/LICENSE-MIT",
+    "/licenses/supplemental/oxc-0.95.0/third-party/boa/LICENSE-UNLICENSE",
+    "/licenses/supplemental/oxc-0.95.0/third-party/bumpalo/LICENSE-APACHE",
+    "/licenses/supplemental/oxc-0.95.0/third-party/bumpalo/LICENSE-MIT",
+    "/licenses/supplemental/oxc-0.95.0/third-party/rust_urlencoding/LICENSE",
+    "/licenses/supplemental/oxc-0.95.0/third-party/tower-lsp-server/LICENSE-APACHE",
+    "/licenses/supplemental/oxc-0.95.0/third-party/tower-lsp-server/LICENSE-MIT",
+    "/licenses/supplemental/oxc-browserslist-2.3.1/LICENSE",
+    "/licenses/supplemental/oxc_index-4.1.0/LICENSE",
+    "/licenses/supplemental/oxc_sourcemap-6.1.1/LICENSE",
+    "/licenses/supplemental/spdx/MIT-terms.txt",
     "/src/assets.rs",
     "/src/config.rs",
     "/src/content.rs",
+    "/src/dev.rs",
     "/src/files.rs",
     "/src/hooks.rs",
     "/src/html.rs",
     "/src/lib.rs",
     "/src/main.rs",
+    "/src/source_map.rs",
+    "/src/navigation.rs",
+    "/tests/dev.rs",
+    "/tests/fake_caddy.rs",
     "/tests/generation.rs",
     "/tests/common/mod.rs",
     "/tests/windows_paths.rs",
+    "/tests/navigation.rs",
     "/tests/unit/assets.rs",
     "/tests/unit/files.rs",
     "/tests/unit/rendering.rs",
     "/tests/unit/build_config.rs",
+    "/tests/unit/dev.rs",
+    "/tests/unit/source_map.rs",
+    "/tests/unit/navigation.rs",
     "/tests/unit/hooks.rs",
     "/tests/unit/html.rs",
     "/tests/minification_assets.rs",
@@ -78,9 +132,13 @@ include = [
     "/site/assets/regen-logo.svg",
     "/site/assets/regen-logo-static.svg",
     "/site/assets/regen-mark.svg",
+    "/site/assets/fonts/chakra-petch-latin-600.woff2",
+    "/site/assets/fonts/chakra-petch-latin-700.woff2",
+    "/site/assets/fonts/chakra-petch-ofl.txt",
     "/site/assets/fonts/ibm-plex-mono-latin-400.woff2",
-    "/site/assets/fonts/ibm-plex-sans-latin-variable.woff2",
     "/site/assets/fonts/ibm-plex-ofl.txt",
+    "/site/assets/fonts/manrope-latin-variable.woff2",
+    "/site/assets/fonts/manrope-ofl.txt",
     "/site/assets/fonts/space-grotesk-latin-variable.woff2",
     "/site/assets/fonts/space-grotesk-ofl.txt",
     "/site/assets/fonts/provenance.json",
@@ -107,6 +165,12 @@ name = "regen"
 name = "regen"
 path = "src/main.rs"
 
+# Caddy test double for `regen dev`; a plain program, so no libtest harness.
+[[test]]
+name = "fake_caddy"
+path = "tests/fake_caddy.rs"
+harness = false
+
 [features]
 default = ["minify-html", "minify-css", "minify-js"]
 minify-html = ["dep:minify-html", "dep:scraper"]
@@ -116,9 +180,11 @@ hooks = []
 
 [dependencies]
 anyhow = "=1.0.104"
-clap = { version = "=4.6.5", features = ["derive"] }
+clap = { version = "=4.6.7", features = ["derive"] }
+granit-parser = { version = "=2.0.0", default-features = false, features = ["std"] }
 lightningcss = { version = "=1.0.0-alpha.72", default-features = false, optional = true }
 minify-html = { version = "=0.18.1", optional = true }
+# Keep the Oxc family aligned with minify-html 0.18.1's unconditional 0.95 dependencies.
 oxc_allocator = { version = "=0.95.0", optional = true }
 oxc_ast = { version = "=0.95.0", optional = true }
 oxc_codegen = { version = "=0.95.0", optional = true }
@@ -126,20 +192,20 @@ oxc_minifier = { version = "=0.95.0", optional = true }
 oxc_parser = { version = "=0.95.0", optional = true }
 oxc_semantic = { version = "=0.95.0", optional = true }
 oxc_span = { version = "=0.95.0", optional = true }
-scraper = { version = "=0.27.0", default-features = false, optional = true }
+scraper = { version = "=0.29.0", default-features = false, optional = true }
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.151"
-serde-saphyr = { version = "=1.2.0", default-features = false, features = ["deserialize"] }
-sha2 = "=0.10.9"
+serde_json = "=1.0.154"
+serde-saphyr = { version = "=2.0.0", default-features = false, features = ["deserialize"] }
+sha2 = "=0.11.1"
 tera = { version = "=2.4.0", default-features = false, features = ["preserve_order"] }
-toml = { version = "=1.1.6", default-features = false, features = ["parse", "serde"] }
-url = "=2.5.8"
+toml = { version = "=1.1.8", default-features = false, features = ["parse", "serde"] }
+url = "=2.5.9"
 walkdir = "=2.5.0"
 
 [dev-dependencies]
 tempfile = "=3.27.0"
-pulldown-cmark = { version = "=0.13.4", default-features = false, features = ["html"] }
-scraper = { version = "=0.27.0", default-features = false }
+pulldown-cmark = { version = "=0.13.6", default-features = false, features = ["html"] }
+scraper = { version = "=0.29.0", default-features = false }
 
 [profile.release]
 lto = "thin"

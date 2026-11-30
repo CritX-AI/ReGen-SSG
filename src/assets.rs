@@ -131,7 +131,7 @@ pub(crate) fn prepare(
             )?;
         }
     }
-    let hash = format!("{:x}", digest.finalize());
+    let hash = crate::sha256_hex(digest);
     let temporary = stage.join("asset-cache");
     fs::rename(stage.join("assets"), &temporary)?;
     fs::create_dir(stage.join("assets"))?;

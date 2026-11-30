@@ -336,6 +336,30 @@ fn compact_css_preserves_duplicate_declarations_and_rule_order_without_optimizat
 
 #[cfg(feature = "minify-css")]
 #[test]
+fn css_source_map_comments_are_not_decoded_or_fetched() {
+    for url in [
+        "data:application/json;base64,not-valid-base64",
+        "https://example.invalid/unread-source-map",
+        "file:///unread-source-map",
+    ] {
+        let source = format!(".card {{ color: red; }} /*# sourceMappingURL={url} */");
+        for optimize in [false, true] {
+            let output = super::optimize_css(
+                &source,
+                &CssOptions {
+                    optimize,
+                    ..CssOptions::conservative()
+                },
+            )
+            .unwrap();
+            assert!(output.contains("color:red"));
+            assert!(!output.contains("sourceMappingURL"));
+        }
+    }
+}
+
+#[cfg(feature = "minify-css")]
+#[test]
 fn css_liveness_removal_requires_explicit_symbols_and_keeps_unlisted_rules() {
     let source = ".live{color:red}.dead{color:blue}#dead-id{color:green}\
                   @keyframes dead-motion{from{opacity:0}to{opacity:1}}\

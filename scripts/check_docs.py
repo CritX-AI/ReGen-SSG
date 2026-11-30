@@ -24,11 +24,11 @@ POEM_ROUTES = {
 POEM_HOSTS = {"index.html"}
 # Only the explicitly listed homepage badges may load external resources.
 LIVE_BADGES = {
-    "https://img.shields.io/github/v/release/CritX-ai/ReGen?label=GitHub&style=flat-square",
+    "https://img.shields.io/github/v/release/CritX-AI/ReGen-SSG?label=GitHub&style=flat-square",
     "https://img.shields.io/crates/v/regen-ssg?label=crates.io&style=flat-square",
     "https://img.shields.io/badge/GHCR-container-blue?logo=github&style=flat-square",
-    "https://img.shields.io/github/actions/workflow/status/CritX-ai/ReGen/build.yml?branch=main&label=CI&style=flat-square",
-    "https://img.shields.io/endpoint?url=https%3A%2F%2Fregen.critx.ai%2Fcoverage.json&style=flat-square",
+    "https://img.shields.io/github/actions/workflow/status/CritX-AI/ReGen-SSG/build.yml?branch=main&label=CI&style=flat-square",
+    "https://img.shields.io/endpoint?url=https%3A%2F%2Fregen.critx.ai%2Flegacy%2Fcoverage.json&style=flat-square",
 }
 VOID_ELEMENTS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 CSS_URL = re.compile(
@@ -415,7 +415,7 @@ class Site:
                             and re.search(r"(?m)^\s+lines:\s*$", code["text"])
                             and re.search(r"(?m)^\s+-\s+\S", code["text"]),
                             f"source stage must show a YAML verse excerpt: {name}")
-                    input_url = f"https://github.com/CritX-ai/ReGen/blob/main/examples/minimal/content/{language}/pages/index.yaml"
+                    input_url = f"https://github.com/CritX-AI/ReGen-SSG/blob/main/examples/minimal/content/{language}/pages/index.yaml"
                     require(any(node["attrs"].get("href") == input_url
                                 and node["text"].strip() for node in nodes("a", within=child)),
                             f"source excerpt must link its complete public input: {name}")

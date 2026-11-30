@@ -1,8 +1,16 @@
 /target/
 /release-artifacts/
 /.maintainer/
+# Private design context and local assistant/runtime state are never release inputs.
+/PRODUCT.md
+/DESIGN.md
+.impeccable/
+.impeccable-live/
+.impeccable-live.json
+.omp/
 **/dist/
 **/review/
+**/.regen-dev/
 **/.regen-stage/
 **/.regen-previous/
 **/__pycache__/

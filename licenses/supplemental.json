@@ -61,11 +61,66 @@
           "source_sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
           "kind": "standard-license-terms",
           "transformation": "Retain standard permission/conditions/disclaimer verbatim; replace optional copyright template with explicit non-attribution notice and source pointer."
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/LICENSE",
+          "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/LICENSE",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-rust",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/LICENSE-rust",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-simdjson",
+          "sha256": "664f4e8a5ae846b8a94960da2418187c0b4176d64266ba5fdb8316a8ddf50f27",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/LICENSE-simdjson",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-sonic",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/LICENSE-sonic",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-sonic_cpp",
+          "sha256": "43293fded4890ea79c7ec12e41c644524063cac78f44ab52c4deba169fc4c13f",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/LICENSE-sonic_cpp",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-yyjson",
+          "sha256": "734d7fb3eb56f0a04e6b7ab0c5d3634624a8bfaa2acc87a2c03a029b20868cf8",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/LICENSE-yyjson",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/serde_json/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/serde_json/LICENSE-APACHE",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/serde_json/LICENSE-MIT",
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/serde_json/LICENSE-MIT",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/ACKNOWLEDGEMENT.txt",
+          "sha256": "bffe580988ffe006e63f388c26c320a5e91aa0846c20218f05e3a4b883f4ebef",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/README.md",
+          "kind": "source-attribution",
+          "source_lines": [462, 472]
         }
       ],
       "unavailable_source": {
         "missing": "Full upstream license text and copyright notice applicable to these crates",
-        "reason": "The published crate and pinned upstream tree declare MIT but contain no complete license/copyright notice. The escape-simd source header identifies the borrowed JSON kernel as sonic-rs v0.5.5, commit 41ae6e8a5962da26eab34432d1412f35ea6d199e, which declares Apache-2.0. The retained excerpts and standard MIT terms do not include that Apache license or establish complete notice compliance. These unresolved gaps are disclosed and accepted as non-blocking for ReGen 1.0.0.",
+        "reason": "The published crate and pinned upstream tree declare MIT but contain no complete original license/copyright notice for escape-simd. The borrowed JSON kernel is attributed to sonic-rs v0.5.5, commit 41ae6e8a5962da26eab34432d1412f35ea6d199e. Its Apache-2.0 license, acknowledgement, and conservative upstream third-party license set are retained verbatim with exact source hashes. No separate NOTICE file was present in that recursive tree. This closes the omitted sonic-rs license-text collection, not the escape-simd original-notice gap or legal clearance.",
         "inspected_source_urls": [
           "https://raw.githubusercontent.com/napi-rs/escape-simd/4f54347555d2f520ac38b406cf69ff66d9570a57/crates/escape-simd/src/lib.rs",
           "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/Cargo.toml",
@@ -112,11 +167,66 @@
           "source_sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
           "kind": "standard-license-terms",
           "transformation": "Retain standard permission/conditions/disclaimer verbatim; replace optional copyright template with explicit non-attribution notice and source pointer."
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/LICENSE",
+          "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/LICENSE",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-rust",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/LICENSE-rust",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-simdjson",
+          "sha256": "664f4e8a5ae846b8a94960da2418187c0b4176d64266ba5fdb8316a8ddf50f27",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/LICENSE-simdjson",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-sonic",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/LICENSE-sonic",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-sonic_cpp",
+          "sha256": "43293fded4890ea79c7ec12e41c644524063cac78f44ab52c4deba169fc4c13f",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/LICENSE-sonic_cpp",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/LICENSE-yyjson",
+          "sha256": "734d7fb3eb56f0a04e6b7ab0c5d3634624a8bfaa2acc87a2c03a029b20868cf8",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/LICENSE-yyjson",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/serde_json/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/serde_json/LICENSE-APACHE",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/licenses/serde_json/LICENSE-MIT",
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/licenses/serde_json/LICENSE-MIT",
+          "kind": "borrowed-code-license-text"
+        },
+        {
+          "path": "licenses/supplemental/non-oxc/sonic-rs-41ae6e8a5962/ACKNOWLEDGEMENT.txt",
+          "sha256": "bffe580988ffe006e63f388c26c320a5e91aa0846c20218f05e3a4b883f4ebef",
+          "source_url": "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/README.md",
+          "kind": "source-attribution",
+          "source_lines": [462, 472]
         }
       ],
       "unavailable_source": {
         "missing": "Full upstream license text and copyright notice applicable to these crates",
-        "reason": "The published crate and pinned upstream tree declare MIT but contain no complete license/copyright notice. The escape-simd source header identifies the borrowed JSON kernel as sonic-rs v0.5.5, commit 41ae6e8a5962da26eab34432d1412f35ea6d199e, which declares Apache-2.0. The retained excerpts and standard MIT terms do not include that Apache license or establish complete notice compliance. These unresolved gaps are disclosed and accepted as non-blocking for ReGen 1.0.0.",
+        "reason": "The published crate and pinned upstream tree declare MIT but contain no complete original license/copyright notice for json-escape-simd. The borrowed JSON kernel is attributed to sonic-rs v0.5.5, commit 41ae6e8a5962da26eab34432d1412f35ea6d199e. Its Apache-2.0 license, acknowledgement, and conservative upstream third-party license set are retained verbatim with exact source hashes. No separate NOTICE file was present in that recursive tree. This closes the omitted sonic-rs license-text collection, not the json-escape-simd original-notice gap or legal clearance.",
         "inspected_source_urls": [
           "https://raw.githubusercontent.com/napi-rs/escape-simd/4f54347555d2f520ac38b406cf69ff66d9570a57/crates/escape-simd/src/lib.rs",
           "https://raw.githubusercontent.com/cloudwego/sonic-rs/41ae6e8a5962da26eab34432d1412f35ea6d199e/Cargo.toml",
@@ -623,7 +733,7 @@
       ],
       "unavailable_source": {
         "missing": "Full upstream MIT license text and copyright notice applicable to parcel_sourcemap",
-        "reason": "The complete recursive upstream tree at the published commit contains no license, copying, copyright, notice, or authors file. The published crate source and upstream README provide no full license grant or copyright notice. Retained upstream manifest license and author-line excerpts are only a licensing declaration and source attribution, not full license text or verified license clearance. This unresolved gap is disclosed and accepted as non-blocking for ReGen 1.0.0.",
+        "reason": "The complete recursive upstream tree at the published commit contains no license, copying, copyright, notice, or authors file. The published crate source and upstream README provide no full license grant or copyright notice. Retained upstream manifest license and author-line excerpts are only a licensing declaration and source attribution, not full license text or verified license clearance.",
         "inspected_source_urls": [
           "https://api.github.com/repos/parcel-bundler/source-map/git/trees/a136bd6ba9f1d3cded501ae824341be0a54c5ce3?recursive=1",
           "https://raw.githubusercontent.com/parcel-bundler/source-map/a136bd6ba9f1d3cded501ae824341be0a54c5ce3/parcel_sourcemap/Cargo.toml",
@@ -696,7 +806,7 @@
       ],
       "unavailable_source": {
         "missing": "Full upstream MIT license text and copyright notice applicable to seahash",
-        "reason": "The published crate and pinned upstream tree declare MIT but contain no complete license/copyright notice. Direct successor commit 3088c5c912b70b586d27bf553fbe964e025a2c89, titled 'fix: add missing MIT license text', adds the MIT terms but no copyright line. The retained declaration, author attribution and separately labeled standard MIT terms are not verified license clearance. This unresolved gap is disclosed and accepted as non-blocking for ReGen 1.0.0.",
+        "reason": "The published crate and pinned upstream tree declare MIT but contain no complete license/copyright notice. Direct successor commit 3088c5c912b70b586d27bf553fbe964e025a2c89, titled 'fix: add missing MIT license text', adds the MIT terms but no copyright line. The retained declaration, author attribution and separately labeled standard MIT terms are not verified license clearance.",
         "inspected_source_urls": [
           "https://gitlab.redox-os.org/api/v4/projects/redox-os%2Fseahash/repository/commits/3088c5c912b70b586d27bf553fbe964e025a2c89",
           "https://gitlab.redox-os.org/redox-os/seahash/-/raw/3088c5c912b70b586d27bf553fbe964e025a2c89/LICENSE",
@@ -710,23 +820,23 @@
     },
     {
       "name": "selectors",
-      "version": "0.38.0",
-      "vcs_commit": "572ecba2d1600e7c3d490586692a209faf703baa",
+      "version": "0.41.0",
+      "vcs_commit": "34d25f741765a0bdb894f8271852e633299352d8",
       "files": [
         {
-          "path": "licenses/supplemental/non-oxc/selectors-572ecba2d160/SOURCE-NOTICE.txt",
+          "path": "licenses/supplemental/non-oxc/selectors-34d25f741765/SOURCE-NOTICE.txt",
           "sha256": "d54c6e13e9e952dac17d209171df8657e3cae93beaddace4906150cdec8d02e9",
-          "source_url": "https://raw.githubusercontent.com/servo/stylo/572ecba2d1600e7c3d490586692a209faf703baa/selectors/lib.rs",
+          "source_url": "https://raw.githubusercontent.com/servo/stylo/34d25f741765a0bdb894f8271852e633299352d8/selectors/lib.rs",
           "kind": "source-attribution"
         },
         {
-          "path": "licenses/supplemental/non-oxc/selectors-572ecba2d160/DECLARATION.txt",
-          "sha256": "26a19ba53c3dfff3f572e04f72ed224dca7b03a76a8e0593fc48b458ec6ab535",
-          "source_url": "https://raw.githubusercontent.com/servo/stylo/572ecba2d1600e7c3d490586692a209faf703baa/selectors/Cargo.toml",
+          "path": "licenses/supplemental/non-oxc/selectors-34d25f741765/DECLARATION.txt",
+          "sha256": "83a81d4b9309f7a2eefa9e2309c30d131b18e2d6737a2057bcb1583f2a465fb3",
+          "source_url": "https://raw.githubusercontent.com/servo/stylo/34d25f741765a0bdb894f8271852e633299352d8/selectors/Cargo.toml",
           "kind": "license-declaration"
         },
         {
-          "path": "licenses/supplemental/non-oxc/selectors-572ecba2d160/LICENSE",
+          "path": "licenses/supplemental/non-oxc/selectors-34d25f741765/LICENSE",
           "sha256": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
           "source_url": "https://raw.githubusercontent.com/mozilla/bedrock/a15178c3c7c976c67b3641af77cae0b66093a175/media/MPL/2.0/index.txt",
           "kind": "license-text"
