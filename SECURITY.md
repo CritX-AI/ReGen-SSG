@@ -21,7 +21,7 @@ Authored scripts, deliberately unescaped HTML, explicitly configured trusted com
 
 ## Version scope and reporting
 
-[Report a vulnerability privately on GitHub](https://github.com/CritX-ai/ReGen/security/advisories/new). Confidential reporting is enabled. Do not disclose vulnerabilities in public issues or pull requests.
+[Report a vulnerability privately on GitHub](https://github.com/CritX-AI/ReGen-SSG/security/advisories/new). Confidential reporting is enabled. Do not disclose vulnerabilities in public issues or pull requests.
 
 Include the ReGen version, OS/architecture, what went wrong, its impact and a minimal shareable reproduction. Keep credentials, personal paths and exploit details out of public discussions.
 

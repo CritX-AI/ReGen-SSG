@@ -24,7 +24,7 @@ use serde_json::json;
 use url::Url;
 use walkdir::WalkDir;
 
-const REPOSITORY_URL: &str = "https://github.com/CritX-ai/ReGen";
+const REPOSITORY_URL: &str = "https://github.com/CritX-AI/ReGen-SSG";
 const DOCUMENTATION_URL: &str = "https://regen.critx.ai/";
 /// Complete set of authored documents that `site/pages.json` must route exactly once.
 const SOURCES: &[&str] = &[

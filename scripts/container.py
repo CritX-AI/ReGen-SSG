@@ -200,7 +200,7 @@ def local(directory, target, runtime=None):
     runtime = local_runtime(runtime)
     arch = next(arch for arch, native_target in TARGETS.items() if native_target == target)
     require_native_runtime(runtime, arch)
-    expected = {"version": version(), "commit": "local-unpublished", "source": "https://github.com/CritX-ai/ReGen"}
+    expected = {"version": version(), "commit": "local-unpublished", "source": "https://github.com/CritX-AI/ReGen-SSG"}
     # A private per-invocation tag cannot replace a candidate or a user's named image.
     image = f"localhost/regen-local-check:{uuid.uuid4().hex}"
     try:
@@ -377,8 +377,8 @@ def published_candidate(repo, candidate):
 
 
 def publish(directory, candidate_directory, requested_run):
-    if os.environ.get("GITHUB_REPOSITORY") != "CritX-ai/ReGen":
-        raise RuntimeError("container publication is only authorized for CritX-ai/ReGen")
+    if os.environ.get("GITHUB_REPOSITORY") != "CritX-AI/ReGen-SSG":
+        raise RuntimeError("container publication is only authorized for CritX-AI/ReGen-SSG")
     candidate_directory = candidate_directory.resolve(strict=True)
     candidate = prepare(candidate_directory, version(), candidate_commit(os.environ.get("GITHUB_SHA")), verify=True)
     repo = authorize(candidate, "publish-container", requested_run)

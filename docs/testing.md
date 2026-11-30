@@ -80,7 +80,7 @@ Linux container checks inspect the complete archived payload and exercise site g
 
 The target is **100% code coverage, earned through meaningful tests** of behavior, boundaries and failure recovery. Assertions should catch plausible bugs, rather than merely visit lines.
 
-[Open the latest main CI run](https://github.com/CritX-ai/ReGen/actions/workflows/build.yml?query=branch%3Amain) for results tied to a specific commit. Its **coverage** download contains JSON reports and annotated Rust source.
+[Open the latest main CI run](https://github.com/CritX-AI/ReGen-SSG/actions/workflows/build.yml?query=branch%3Amain) for results tied to a specific commit. Its **coverage** download contains JSON reports and annotated Rust source.
 
 Coverage includes production `src/` code and the CLI, excluding tests, the documentation builder and dependencies. All-features and no-default-feature runs are merged, covering hook execution and rejection of unavailable features. Both include ignored fault-injection tests. The required threshold is zero uncovered executable lines and source regions; the region metric combines executions of generic instantiations that share a source span.
 

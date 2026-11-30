@@ -1,8 +1,11 @@
+> [!IMPORTANT]
+> **ReGen 1.x is no longer actively maintained.** Development has moved to [ReGen 2](https://github.com/CritX-AI/ReGen). This repository keeps the `regen-ssg` static site generator available for existing 1.x users.
+
 [![ReGen logo](site/assets/regen-logo.svg)](site/assets/regen-logo.svg)
 
 # ReGen: Reproducible Static Site Generator
 
-[![GitHub release](https://img.shields.io/github/v/release/CritX-ai/ReGen?label=GitHub&style=flat-square)](https://github.com/CritX-ai/ReGen/releases/latest) [![crates.io release](https://img.shields.io/crates/v/regen-ssg?label=crates.io&style=flat-square)](https://crates.io/crates/regen-ssg) [![GHCR container image](https://img.shields.io/badge/GHCR-container-blue?logo=github&style=flat-square)](https://github.com/orgs/CritX-ai/packages/container/package/regen-ssg) [![CI status](https://img.shields.io/github/actions/workflow/status/CritX-ai/ReGen/build.yml?branch=main&label=CI&style=flat-square)](https://github.com/CritX-ai/ReGen/actions/workflows/build.yml) [![Rust line coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fregen.critx.ai%2Fcoverage.json&style=flat-square)](https://github.com/CritX-ai/ReGen/actions/workflows/build.yml?query=branch%3Amain)
+[![GitHub release](https://img.shields.io/github/v/release/CritX-AI/ReGen-SSG?label=GitHub&style=flat-square)](https://github.com/CritX-AI/ReGen-SSG/releases/latest) [![crates.io release](https://img.shields.io/crates/v/regen-ssg?label=crates.io&style=flat-square)](https://crates.io/crates/regen-ssg) [![GHCR container image](https://img.shields.io/badge/GHCR-container-blue?logo=github&style=flat-square)](https://github.com/orgs/CritX-ai/packages/container/package/regen-ssg) [![CI status](https://img.shields.io/github/actions/workflow/status/CritX-AI/ReGen-SSG/build.yml?branch=main&label=CI&style=flat-square)](https://github.com/CritX-AI/ReGen-SSG/actions/workflows/build.yml) [![Rust line coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fregen.critx.ai%2Fcoverage.json&style=flat-square)](https://github.com/CritX-AI/ReGen-SSG/actions/workflows/build.yml?query=branch%3Amain)
 
 ReGen is an opinionated, battle-tested static site generator written in Rust. Black magic, with the curtains open.
 
@@ -10,9 +13,9 @@ Write localized YAML, add [Tera](https://keats.github.io/tera/) HTML templates, 
 
 ## Release lines
 
-This branch prepares **1.3.0, the final planned `regen-ssg` crate release**. It is a work in progress, not a published release. The 1.x line remains a reasonable choice for users who want a simple YAML/Tera static site generator rather than the broader ReGen 2.0 workspace.
+**1.3.0 is the final planned `regen-ssg` crate release.** The 1.x line stays available for users who want a simple YAML/Tera static site generator, but it is no longer actively maintained.
 
-[ReGen 2.0 development](https://github.com/CritX-ai/ReGen/tree/wip/regen-2.0.0) uses separate crates, including `regen-core`, `regen-formats`, `regen-build` and `regen-cli`. It is not a drop-in `regen-ssg` upgrade; its APIs and release qualification are still in progress. No 2.0 crate availability or migration compatibility is promised by this branch.
+[ReGen 2](https://github.com/CritX-AI/ReGen) continues the project as separate crates for reproducible format transformations. It is not a drop-in `regen-ssg` upgrade.
 
 The **[documentation](https://regen.critx.ai/)** follows Goethe's "Ein Gleiches" from YAML to a German and English site. Poetry in, static files out.
 
@@ -39,7 +42,7 @@ With [Rust](https://rustup.rs/) and a native linker installed:
 cargo install regen-ssg --version 1 --locked
 ```
 
-Download the [minimal example ZIP](https://github.com/CritX-ai/ReGen/releases/download/v1.3.0/regen-example-1.3.0.zip) and extract `regen-example-1.3.0/`.
+Download the [minimal example ZIP](https://github.com/CritX-AI/ReGen-SSG/releases/download/v1.3.0/regen-example-1.3.0.zip) and extract `regen-example-1.3.0/`.
 
 ```sh
 regen build --site regen-example-1.3.0

@@ -84,7 +84,7 @@ class PublicationAuthorization(unittest.TestCase):
         self.candidate = {"commit": self.history.candidate, "version": "1.1.0", "tag": "v1.1.0",
                           "run_id": "41", "run_attempt": "1", "crate_sha256": "d" * 64}
         self.expected = {key: self.candidate[key] for key in ("commit", "version", "run_id")}
-        self.expected["source"] = "https://github.com/CritX-ai/ReGen"
+        self.expected["source"] = "https://github.com/CritX-AI/ReGen-SSG"
         self.ids = {"amd64": "sha256:" + "a" * 64, "arm64": "sha256:" + "b" * 64}
         self.retained = dict(self.ids)
         self.labels = {arch: {f"org.opencontainers.image.{key}": value for key, value in (
@@ -100,28 +100,28 @@ class PublicationAuthorization(unittest.TestCase):
         self.ref = {"ref": "refs/tags/v1.1.0", "object": {"type": "commit", "sha": self.candidate["commit"]}}
         self.crate = {"cksum": self.candidate["crate_sha256"], "yanked": False}
         self.remote = {
-            "repos/CritX-ai/ReGen": {"full_name": "CritX-ai/ReGen"},
-            "repos/CritX-ai/ReGen/actions/runs/41": {
+            "repos/CritX-AI/ReGen-SSG": {"full_name": "CritX-AI/ReGen-SSG"},
+            "repos/CritX-AI/ReGen-SSG/actions/runs/41": {
                 "id": 41, "run_attempt": 1, "status": "completed", "conclusion": "success",
                 "head_sha": self.candidate["commit"], "head_branch": "main", "event": "push",
-                "head_repository": {"full_name": "CritX-ai/ReGen"}, "path": ".github/workflows/build.yml"},
-            "repos/CritX-ai/ReGen/environments/release": {
+                "head_repository": {"full_name": "CritX-AI/ReGen-SSG"}, "path": ".github/workflows/build.yml"},
+            "repos/CritX-AI/ReGen-SSG/environments/release": {
                 "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True}},
-            "repos/CritX-ai/ReGen/environments/release/deployment-branch-policies?per_page=100": {
+            "repos/CritX-AI/ReGen-SSG/environments/release/deployment-branch-policies?per_page=100": {
                 "total_count": 1, "branch_policies": [{"name": "main", "type": "branch"}]},
-            "repos/CritX-ai/ReGen/git/ref/heads/main": {"object": {"type": "commit", "sha": self.candidate["commit"]}},
-            "repos/CritX-ai/ReGen/releases?per_page=100": [[self.published]],
-            "repos/CritX-ai/ReGen/git/matching-refs/tags/v1.1.0": [self.ref],
-            "repos/CritX-ai/ReGen/releases/1/assets?per_page=100": [[{
+            "repos/CritX-AI/ReGen-SSG/git/ref/heads/main": {"object": {"type": "commit", "sha": self.candidate["commit"]}},
+            "repos/CritX-AI/ReGen-SSG/releases?per_page=100": [[self.published]],
+            "repos/CritX-AI/ReGen-SSG/git/matching-refs/tags/v1.1.0": [self.ref],
+            "repos/CritX-AI/ReGen-SSG/releases/1/assets?per_page=100": [[{
                 "name": "release-notes.txt", "state": "uploaded", "size": len(notes),
                 "digest": "sha256:" + hashlib.sha256(notes).hexdigest()}]],
         }
         self.enterContext(patch.dict(os.environ, {
             "GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.com",
             "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/main",
-            "GITHUB_REPOSITORY": "CritX-ai/ReGen", "GH_REPO": "CritX-ai/ReGen",
+            "GITHUB_REPOSITORY": "CritX-AI/ReGen-SSG", "GH_REPO": "CritX-AI/ReGen-SSG",
             "GITHUB_SHA": self.candidate["commit"], "GITHUB_WORKFLOW_SHA": self.candidate["commit"],
-            "GITHUB_WORKFLOW_REF": "CritX-ai/ReGen/.github/workflows/release.yml@refs/heads/main",
+            "GITHUB_WORKFLOW_REF": "CritX-AI/ReGen-SSG/.github/workflows/release.yml@refs/heads/main",
             "GITHUB_RUN_ID": "99",
         }, clear=True))
         self.enterContext(patch.object(release, "ROOT", self.history.root))
@@ -239,20 +239,20 @@ class PublicationAuthorization(unittest.TestCase):
 
     def test_dispatch_workflow_environment_and_original_run_gates_still_apply(self):
         for changed in (
-            {"GITHUB_WORKFLOW_REF": "CritX-ai/ReGen/.github/workflows/build.yml@refs/heads/main"},
+            {"GITHUB_WORKFLOW_REF": "CritX-AI/ReGen-SSG/.github/workflows/build.yml@refs/heads/main"},
             {"GITHUB_REF": "refs/tags/v1.1.0"}, {"GITHUB_SHA": "f" * 40},
             {"GITHUB_WORKFLOW_SHA": "f" * 40}, {"GITHUB_RUN_ID": "41"},
         ):
             with self.subTest(environment=changed), patch.dict(os.environ, changed), self.assertRaises(RuntimeError):
                 self.publish()
-        run = self.remote["repos/CritX-ai/ReGen/actions/runs/41"]
+        run = self.remote["repos/CritX-AI/ReGen-SSG/actions/runs/41"]
         for changed in ({"run_attempt": 2}, {"conclusion": "failure"}, {"head_sha": "f" * 40},
                         {"path": ".github/workflows/release.yml"}):
             with self.subTest(run=changed), patch.dict(run, changed), self.assertRaises(RuntimeError):
                 self.publish()
         with patch.dict(self.candidate, {"run_attempt": "2"}), self.assertRaises(RuntimeError):
             self.publish()
-        environment = self.remote["repos/CritX-ai/ReGen/environments/release"]
+        environment = self.remote["repos/CritX-AI/ReGen-SSG/environments/release"]
         with patch.dict(environment, {"deployment_branch_policy": None}), self.assertRaises(RuntimeError):
             self.publish()
         self.assertEqual(self.loads, [])
@@ -263,7 +263,7 @@ class PublicationAuthorization(unittest.TestCase):
                         {"body": "changed notes"}, {"tag_name": "v1.0.0"}):
             with self.subTest(release=changed), patch.dict(self.published, changed), self.assertRaises(RuntimeError):
                 self.publish()
-        asset = self.remote["repos/CritX-ai/ReGen/releases/1/assets?per_page=100"][0][0]
+        asset = self.remote["repos/CritX-AI/ReGen-SSG/releases/1/assets?per_page=100"][0][0]
         with patch.dict(asset, {"digest": "sha256:" + "f" * 64}), self.assertRaises(RuntimeError):
             self.publish()
         self.assertEqual(self.writes, [])
@@ -334,7 +334,7 @@ class PublicationAuthorization(unittest.TestCase):
 
     def test_main_advancing_after_first_push_blocks_remaining_publication(self):
         def advance(arch):
-            self.remote["repos/CritX-ai/ReGen/git/ref/heads/main"]["object"]["sha"] = "f" * 40
+            self.remote["repos/CritX-AI/ReGen-SSG/git/ref/heads/main"]["object"]["sha"] = "f" * 40
 
         self.push_hook = advance
         with self.assertRaises(RuntimeError):

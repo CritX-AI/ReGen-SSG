@@ -40,7 +40,7 @@ regen --version
 
 ## Native binaries
 
-Choose your target from [GitHub Releases](https://github.com/CritX-ai/ReGen/releases), verify `SHA256SUMS`, unpack, and put `regen` on your `PATH`.
+Choose your target from [GitHub Releases](https://github.com/CritX-AI/ReGen-SSG/releases), verify `SHA256SUMS`, unpack, and put `regen` on your `PATH`.
 
 | System | CPU | Target | Archive |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ Archives use `regen-VERSION-TARGET` and the extension above. Linux needs GNU lib
 
 ## Editor and browser extensions
 
-The [release assets](https://github.com/CritX-ai/ReGen/releases/tag/v1.3.0) include three optional extensions, covered by the same `SHA256SUMS` as the binaries. ReGen and [Caddy 2](https://caddyserver.com/docs/install) are separate prerequisites for live editing.
+The [release assets](https://github.com/CritX-AI/ReGen-SSG/releases/tag/v1.3.0) include three optional extensions, covered by the same `SHA256SUMS` as the binaries. ReGen and [Caddy 2](https://caddyserver.com/docs/install) are separate prerequisites for live editing.
 
 | Application | Archive | Local installation |
 | --- | --- | --- |
@@ -158,6 +158,6 @@ This custom image retains Rust and the downloaded crate sources. Add any other t
 
 ## Optional example
 
-Download the bilingual example as a [ZIP](https://github.com/CritX-ai/ReGen/releases/download/v1.3.0/regen-example-1.3.0.zip) or [tar.gz](https://github.com/CritX-ai/ReGen/releases/download/v1.3.0/regen-example-1.3.0.tar.gz). Both unpack to `regen-example-1.3.0/` and contain the [minimal site](../examples/minimal) plus `LICENSE`.
+Download the bilingual example as a [ZIP](https://github.com/CritX-AI/ReGen-SSG/releases/download/v1.3.0/regen-example-1.3.0.zip) or [tar.gz](https://github.com/CritX-AI/ReGen-SSG/releases/download/v1.3.0/regen-example-1.3.0.tar.gz). Both unpack to `regen-example-1.3.0/` and contain the [minimal site](../examples/minimal) plus `LICENSE`.
 
-Verify the download against the [release's `SHA256SUMS`](https://github.com/CritX-ai/ReGen/releases/tag/v1.3.0), then follow the [quickstart](../README.md#quickstart) and [authoring guide](guide.md).
+Verify the download against the [release's `SHA256SUMS`](https://github.com/CritX-AI/ReGen-SSG/releases/tag/v1.3.0), then follow the [quickstart](../README.md#quickstart) and [authoring guide](guide.md).

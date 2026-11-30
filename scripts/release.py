@@ -234,7 +234,7 @@ def github(endpoint, payload=None, paginate=False):
 
 def public_index(path, missing=False):
     url = f"https://index.crates.io/{path}"
-    request = urllib.request.Request(url, headers={"User-Agent": "ReGen-release/1.0 (https://github.com/CritX-ai/ReGen)", "Cache-Control": "no-cache"})
+    request = urllib.request.Request(url, headers={"User-Agent": "ReGen-release/1.0 (https://github.com/CritX-AI/ReGen-SSG)", "Cache-Control": "no-cache"})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             if response.status != 200 or response.url != url:

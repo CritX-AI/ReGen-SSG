@@ -71,9 +71,9 @@ class ReleaseSafety(unittest.TestCase):
         self.environment = {
             "GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.com",
             "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": self.candidate["commit"],
-            "GITHUB_WORKFLOW_REF": "CritX-ai/ReGen/.github/workflows/release.yml@refs/heads/main",
+            "GITHUB_WORKFLOW_REF": "CritX-AI/ReGen-SSG/.github/workflows/release.yml@refs/heads/main",
             "GITHUB_WORKFLOW_SHA": self.candidate["commit"],
-            "GH_REPO": "CritX-ai/ReGen", "GITHUB_REPOSITORY": "CritX-ai/ReGen",
+            "GH_REPO": "CritX-AI/ReGen-SSG", "GITHUB_REPOSITORY": "CritX-AI/ReGen-SSG",
             "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ID": "11",
         }
         self.protection = {
@@ -83,13 +83,13 @@ class ReleaseSafety(unittest.TestCase):
         }
         self.remote = {
             # Actions installation-token responses omit per-user permissions.
-            "repos/CritX-ai/ReGen": {"full_name": "CritX-ai/ReGen"},
-            "repos/CritX-ai/ReGen/actions/runs/10": {"id": 10, "run_attempt": 1, "status": "completed", "conclusion": "success",
+            "repos/CritX-AI/ReGen-SSG": {"full_name": "CritX-AI/ReGen-SSG"},
+            "repos/CritX-AI/ReGen-SSG/actions/runs/10": {"id": 10, "run_attempt": 1, "status": "completed", "conclusion": "success",
                 "head_sha": self.candidate["commit"], "head_branch": "main", "path": ".github/workflows/build.yml",
-                "head_repository": {"full_name": "CritX-ai/ReGen"}, "event": "push"},
-            "repos/CritX-ai/ReGen/git/ref/heads/main": {"object": {"type": "commit", "sha": self.candidate["commit"]}},
-            "repos/CritX-ai/ReGen/environments/release": self.protection,
-            "repos/CritX-ai/ReGen/environments/release/deployment-branch-policies?per_page=100": {
+                "head_repository": {"full_name": "CritX-AI/ReGen-SSG"}, "event": "push"},
+            "repos/CritX-AI/ReGen-SSG/git/ref/heads/main": {"object": {"type": "commit", "sha": self.candidate["commit"]}},
+            "repos/CritX-AI/ReGen-SSG/environments/release": self.protection,
+            "repos/CritX-AI/ReGen-SSG/environments/release/deployment-branch-policies?per_page=100": {
                 "total_count": 1, "branch_policies": [{"name": "main", "type": "branch"}]},
         }
         self.enterContext(patch.dict(os.environ, self.environment, clear=True))
@@ -120,7 +120,7 @@ class ReleaseSafety(unittest.TestCase):
 
 
     def test_pages_artifact_authorization_accepts_exact_original_without_writes(self):
-        endpoint = "repos/CritX-ai/ReGen/actions/runs/10/artifacts?per_page=100"
+        endpoint = "repos/CritX-AI/ReGen-SSG/actions/runs/10/artifacts?per_page=100"
         self.remote[endpoint] = self.artifact_pages([self.pages_artifact()])
         with patch.object(release, "github", side_effect=self.api):
             self.assertEqual(release.authorize_pages(self.candidate, "10"), (42, "sha256:" + "a" * 64))
@@ -128,7 +128,7 @@ class ReleaseSafety(unittest.TestCase):
 
 
     def test_pages_artifact_selection_rejects_missing_duplicates_and_malformed_identity(self):
-        endpoint = "repos/CritX-ai/ReGen/actions/runs/10/artifacts?per_page=100"
+        endpoint = "repos/CritX-AI/ReGen-SSG/actions/runs/10/artifacts?per_page=100"
         valid = self.pages_artifact()
         cases = [
             ("missing", self.artifact_pages([])),
@@ -166,15 +166,15 @@ class ReleaseSafety(unittest.TestCase):
 
     def test_container_authorization_cannot_dispatch_a_github_publication(self):
         with patch.object(release, "github", side_effect=self.api):
-            self.assertEqual(release.authorize(self.candidate, "publish-container", "10"), "CritX-ai/ReGen")
+            self.assertEqual(release.authorize(self.candidate, "publish-container", "10"), "CritX-AI/ReGen-SSG")
             with self.assertRaises(RuntimeError):
                 release.remote_operation(Path("unused"), self.candidate, "publish-container", "10")
         self.process.assert_not_called()
 
     def test_completed_candidate_is_accepted_but_failed_or_different_sha_is_not(self):
-        run = self.remote["repos/CritX-ai/ReGen/actions/runs/10"]
+        run = self.remote["repos/CritX-AI/ReGen-SSG/actions/runs/10"]
         with patch.object(release, "github", side_effect=self.api):
-            self.assertEqual(release.authorize(self.candidate, "publish-crate", "10"), "CritX-ai/ReGen")
+            self.assertEqual(release.authorize(self.candidate, "publish-crate", "10"), "CritX-AI/ReGen-SSG")
             run["conclusion"] = "failure"
             with self.assertRaises(RuntimeError):
                 release.authorize(self.candidate, "publish-crate", "10")
@@ -184,7 +184,7 @@ class ReleaseSafety(unittest.TestCase):
                 release.authorize(self.candidate, "publish-crate", "10")
 
     def test_reruns_cannot_replace_the_original_reviewed_bundle(self):
-        run = self.remote["repos/CritX-ai/ReGen/actions/runs/10"]
+        run = self.remote["repos/CritX-AI/ReGen-SSG/actions/runs/10"]
         # Reruns retain GitHub's run ID: matching source and fresh checksums are
         # not enough to authorize regenerated binaries under the old approval.
         for recorded, current in (("1", 2), ("2", 1), ("2", 2)):
@@ -200,7 +200,7 @@ class ReleaseSafety(unittest.TestCase):
         with patch.object(release, "github", side_effect=self.api):
             with patch.dict(self.protection, {"deployment_branch_policy": None}), self.assertRaises(RuntimeError):
                 release.authorize(self.candidate, "draft", "10")
-            self.remote["repos/CritX-ai/ReGen"]["full_name"] = "other/ReGen"
+            self.remote["repos/CritX-AI/ReGen-SSG"]["full_name"] = "other/ReGen"
             with self.assertRaises(RuntimeError):
                 release.authorize(self.candidate, "draft", "10")
 
@@ -228,7 +228,7 @@ class ReleaseSafety(unittest.TestCase):
                     release.authorize(self.candidate, "draft", requested)
             with self.assertRaises(RuntimeError):
                 release.authorize({**self.candidate, "run_id": "12"}, "draft", "10")
-            run = self.remote["repos/CritX-ai/ReGen/actions/runs/10"]
+            run = self.remote["repos/CritX-AI/ReGen-SSG/actions/runs/10"]
             for changed in (
                 {"id": 12}, {"status": "in_progress"}, {"head_branch": "other"},
                 {"path": ".github/workflows/release.yml"}, {"event": "pull_request"},
@@ -241,18 +241,18 @@ class ReleaseSafety(unittest.TestCase):
     def test_wrong_workflow_unprotected_environment_and_advanced_main_fail_closed(self):
         with patch.object(release, "github", side_effect=self.api):
             for changed in (
-                {"GITHUB_WORKFLOW_REF": "CritX-ai/ReGen/.github/workflows/build.yml@refs/heads/main"},
+                {"GITHUB_WORKFLOW_REF": "CritX-AI/ReGen-SSG/.github/workflows/build.yml@refs/heads/main"},
                 {"GITHUB_REF": "refs/tags/v1.0.0"},
                 {"GITHUB_RUN_ID": "10"},
             ):
                 with self.subTest(environment=changed), patch.dict(os.environ, changed), self.assertRaises(RuntimeError):
                     release.authorize(self.candidate, "draft", "10")
-            branches = self.remote["repos/CritX-ai/ReGen/environments/release/deployment-branch-policies?per_page=100"]
+            branches = self.remote["repos/CritX-AI/ReGen-SSG/environments/release/deployment-branch-policies?per_page=100"]
             with patch.dict(branches, {"total_count": 2}), self.assertRaises(RuntimeError):
                 release.authorize(self.candidate, "draft", "10")
             with patch.dict(self.protection, {"deployment_branch_policy": None}), self.assertRaises(RuntimeError):
                 release.authorize(self.candidate, "draft", "10")
-            self.remote["repos/CritX-ai/ReGen/git/ref/heads/main"]["object"]["sha"] = "c" * 40
+            self.remote["repos/CritX-AI/ReGen-SSG/git/ref/heads/main"]["object"]["sha"] = "c" * 40
             with self.assertRaises(RuntimeError):
                 release.authorize(self.candidate, "draft", "10")
         self.process.assert_not_called()
@@ -264,15 +264,15 @@ class ReleaseSafety(unittest.TestCase):
             (directory / "release-notes.txt").write_bytes(notes)
             ref = {"object": {"type": "commit", "sha": self.candidate["commit"]}}
             draft = {"id": 1, "draft": True, "prerelease": False, "body": notes.decode()}
-            self.remote["repos/CritX-ai/ReGen/releases/1/assets?per_page=100"] = [[{
+            self.remote["repos/CritX-AI/ReGen-SSG/releases/1/assets?per_page=100"] = [[{
                 "name": "release-notes.txt", "state": "uploaded", "size": len(notes),
                 "digest": "sha256:" + hashlib.sha256(notes).hexdigest(),
             }]]
             for operation in ("draft", "publish-crate", "publish-github"):
-                self.remote["repos/CritX-ai/ReGen/git/ref/heads/main"]["object"]["sha"] = self.candidate["commit"]
+                self.remote["repos/CritX-AI/ReGen-SSG/git/ref/heads/main"]["object"]["sha"] = self.candidate["commit"]
 
                 def registry(_):
-                    self.remote["repos/CritX-ai/ReGen/git/ref/heads/main"]["object"]["sha"] = "c" * 40
+                    self.remote["repos/CritX-AI/ReGen-SSG/git/ref/heads/main"]["object"]["sha"] = "c" * 40
                     return {"cksum": self.candidate["crate_sha256"], "yanked": False} if operation == "publish-github" else None
 
                 state = (None, None) if operation == "draft" else (draft, ref)
@@ -298,7 +298,7 @@ class ReleaseSafety(unittest.TestCase):
     def test_github_api_failure_is_not_an_empty_release_listing(self):
         self.process.side_effect = release.subprocess.CalledProcessError(1, "gh")
         with self.assertRaises(release.subprocess.CalledProcessError):
-            release.release_state("CritX-ai/ReGen", "v1.0.0")
+            release.release_state("CritX-AI/ReGen-SSG", "v1.0.0")
 
     def test_pushes_cannot_authorize_any_remote_operation(self):
         for operation in ("draft", "publish-crate", "publish-github"):
@@ -320,7 +320,7 @@ class ReleaseSafety(unittest.TestCase):
             release.require_tag(ref, self.candidate)
         with patch.object(release, "github", return_value=ref):
             with self.assertRaises(RuntimeError):
-                release.require_main("CritX-ai/ReGen", self.candidate["commit"])
+                release.require_main("CritX-AI/ReGen-SSG", self.candidate["commit"])
 
     def test_changed_or_incomplete_draft_assets_block_publication(self):
         with tempfile.TemporaryDirectory(prefix="regen-release-test-") as temporary:
@@ -330,13 +330,13 @@ class ReleaseSafety(unittest.TestCase):
             asset = {"name": "release-notes.txt", "state": "uploaded", "size": (directory / "release-notes.txt").stat().st_size,
                      "digest": "sha256:" + hashlib.sha256(b"Reviewed notes\n").hexdigest()}
             with patch.object(release, "github", return_value=[[asset]]):
-                release.verify_draft("CritX-ai/ReGen", draft, directory)
+                release.verify_draft("CritX-AI/ReGen-SSG", draft, directory)
                 asset["digest"] = "sha256:" + "0" * 64
                 with self.assertRaises(RuntimeError):
-                    release.verify_draft("CritX-ai/ReGen", draft, directory)
+                    release.verify_draft("CritX-AI/ReGen-SSG", draft, directory)
             with patch.object(release, "github", return_value=[[]]):
                 with self.assertRaises(RuntimeError):
-                    release.verify_draft("CritX-ai/ReGen", draft, directory)
+                    release.verify_draft("CritX-AI/ReGen-SSG", draft, directory)
 
     def test_existing_crate_or_missing_registry_confirmation_blocks_publish(self):
         ref = {"object": {"type": "commit", "sha": self.candidate["commit"]}}
@@ -345,7 +345,7 @@ class ReleaseSafety(unittest.TestCase):
             notes = b"Reviewed notes\n"
             (directory / "release-notes.txt").write_bytes(notes)
             draft = {"id": 1, "draft": True, "prerelease": False, "body": notes.decode()}
-            self.remote["repos/CritX-ai/ReGen/releases/1/assets?per_page=100"] = [[{
+            self.remote["repos/CritX-AI/ReGen-SSG/releases/1/assets?per_page=100"] = [[{
                 "name": "release-notes.txt", "state": "uploaded", "size": len(notes),
                 "digest": "sha256:" + hashlib.sha256(notes).hexdigest(),
             }]]
@@ -469,7 +469,7 @@ class ReleaseSafety(unittest.TestCase):
             writes = []
 
             def api(endpoint, payload=None, paginate=False):
-                prefix = "repos/CritX-ai/ReGen/"
+                prefix = "repos/CritX-AI/ReGen-SSG/"
                 if endpoint == prefix + "git/refs" and payload is not None:
                     self.assertIsNone(state["ref"])
                     state["ref"] = {"ref": payload["ref"], "object": {"type": "commit", "sha": payload["sha"]}}
@@ -512,7 +512,7 @@ class ReleaseSafety(unittest.TestCase):
                         self.fail("unexpected Cargo action")
                 elif command[:2] == ["gh", "api"]:
                     self.assertEqual(command[command.index("--method") + 1], "PATCH")
-                    self.assertIn("repos/CritX-ai/ReGen/releases/1", command)
+                    self.assertIn("repos/CritX-AI/ReGen-SSG/releases/1", command)
                     self.assertIsNotNone(state["crate"])
                     state["release"].update(json.loads(kwargs["input"]))
                     writes.append("github")
