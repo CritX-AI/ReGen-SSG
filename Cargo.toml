@@ -199,12 +199,12 @@ serde-saphyr = { version = "=2.0.0", default-features = false, features = ["dese
 sha2 = "=0.11.1"
 tera = { version = "=2.4.0", default-features = false, features = ["preserve_order"] }
 toml = { version = "=1.1.8", default-features = false, features = ["parse", "serde"] }
-url = "=2.5.8"
+url = "=2.5.9"
 walkdir = "=2.5.0"
 
 [dev-dependencies]
 tempfile = "=3.27.0"
-pulldown-cmark = { version = "=0.13.5", default-features = false, features = ["html"] }
+pulldown-cmark = { version = "=0.13.6", default-features = false, features = ["html"] }
 scraper = { version = "=0.29.0", default-features = false }
 
 [profile.release]
