@@ -6,7 +6,7 @@
   "publisher": "critx",
   "license": "WTFPL",
   "repository": {"type": "git", "url": "https://github.com/CritX-AI/ReGen-SSG"},
-  "homepage": "https://regen.critx.ai/",
+  "homepage": "https://regen.critx.ai/legacy/",
   "engines": {"vscode": "^1.90.0"},
   "categories": ["Other"],
   "main": "./extension.js",

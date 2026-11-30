@@ -25,7 +25,7 @@ use url::Url;
 use walkdir::WalkDir;
 
 const REPOSITORY_URL: &str = "https://github.com/CritX-AI/ReGen-SSG";
-const DOCUMENTATION_URL: &str = "https://regen.critx.ai/";
+const DOCUMENTATION_URL: &str = "https://regen.critx.ai/legacy/";
 /// Complete set of authored documents that `site/pages.json` must route exactly once.
 const SOURCES: &[&str] = &[
     "README.md",

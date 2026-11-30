@@ -120,8 +120,8 @@ def verify(source, work, cache):
     run(sys.executable, "scripts/dev_smoke.py", "--binary", binary, "--caddy", caddy)
     docs = [work / "docs-primary", work / "docs-comparison"]
     for output in docs:
-        run(cache / "release/examples/build_docs", "--base-url", "https://regen.critx.ai/", "--output", output)
-    run(sys.executable, "scripts/check_docs.py", "--site", docs[0], "--base-url", "https://regen.critx.ai/", "--compare", docs[1])
+        run(cache / "release/examples/build_docs", "--base-url", "https://regen.critx.ai/legacy/", "--output", output)
+    run(sys.executable, "scripts/check_docs.py", "--site", docs[0], "--base-url", "https://regen.critx.ai/legacy/", "--compare", docs[1])
     run(sys.executable, "scripts/package.py", "--target", target, "--binary", binary, "--output", work / "native")
     run(sys.executable, "scripts/container.py", "check", "--target", target, "--cache", cache / "container")
     run(sys.executable, "scripts/check_cargo.py", "--target", target, "--allow-dirty", "--publish-dry-run")

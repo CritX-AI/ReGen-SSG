@@ -86,7 +86,7 @@ public/                 unchanged, stable-path files — optional
 dist/                   release output (review/ for review builds)
 ```
 
-**Words → `content/`. Layout → `templates/`. Files → `assets/` or `public/`.** Rebuild after editing; hand-edited output won't survive. Browse the [bilingual example](../examples/minimal) and its [English](https://regen.critx.ai/guide/poem/) / [German](https://regen.critx.ai/guide/poem/de/) results.
+**Words → `content/`. Layout → `templates/`. Files → `assets/` or `public/`.** Rebuild after editing; hand-edited output won't survive. Browse the [bilingual example](../examples/minimal) and its [English](https://regen.critx.ai/legacy/guide/poem/) / [German](https://regen.critx.ai/legacy/guide/poem/de/) results.
 
 ## Localized YAML
 

@@ -5,7 +5,7 @@
 
 # ReGen: Reproducible Static Site Generator
 
-[![GitHub release](https://img.shields.io/github/v/release/CritX-AI/ReGen-SSG?label=GitHub&style=flat-square)](https://github.com/CritX-AI/ReGen-SSG/releases/latest) [![crates.io release](https://img.shields.io/crates/v/regen-ssg?label=crates.io&style=flat-square)](https://crates.io/crates/regen-ssg) [![GHCR container image](https://img.shields.io/badge/GHCR-container-blue?logo=github&style=flat-square)](https://github.com/orgs/CritX-ai/packages/container/package/regen-ssg) [![CI status](https://img.shields.io/github/actions/workflow/status/CritX-AI/ReGen-SSG/build.yml?branch=main&label=CI&style=flat-square)](https://github.com/CritX-AI/ReGen-SSG/actions/workflows/build.yml) [![Rust line coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fregen.critx.ai%2Fcoverage.json&style=flat-square)](https://github.com/CritX-AI/ReGen-SSG/actions/workflows/build.yml?query=branch%3Amain)
+[![GitHub release](https://img.shields.io/github/v/release/CritX-AI/ReGen-SSG?label=GitHub&style=flat-square)](https://github.com/CritX-AI/ReGen-SSG/releases/latest) [![crates.io release](https://img.shields.io/crates/v/regen-ssg?label=crates.io&style=flat-square)](https://crates.io/crates/regen-ssg) [![GHCR container image](https://img.shields.io/badge/GHCR-container-blue?logo=github&style=flat-square)](https://github.com/orgs/CritX-ai/packages/container/package/regen-ssg) [![CI status](https://img.shields.io/github/actions/workflow/status/CritX-AI/ReGen-SSG/build.yml?branch=main&label=CI&style=flat-square)](https://github.com/CritX-AI/ReGen-SSG/actions/workflows/build.yml) [![Rust line coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fregen.critx.ai%2Flegacy%2Fcoverage.json&style=flat-square)](https://github.com/CritX-AI/ReGen-SSG/actions/workflows/build.yml?query=branch%3Amain)
 
 ReGen is an opinionated, battle-tested static site generator written in Rust. Black magic, with the curtains open.
 
@@ -17,7 +17,7 @@ Write localized YAML, add [Tera](https://keats.github.io/tera/) HTML templates, 
 
 [ReGen 2](https://github.com/CritX-AI/ReGen) continues the project as separate crates for reproducible format transformations. It is not a drop-in `regen-ssg` upgrade.
 
-The **[documentation](https://regen.critx.ai/)** follows Goethe's "Ein Gleiches" from YAML to a German and English site. Poetry in, static files out.
+The **[documentation](https://regen.critx.ai/legacy/)** follows Goethe's "Ein Gleiches" from YAML to a German and English site. Poetry in, static files out.
 
 Your templates, your content, your design. The bundled example gets the files in place; the look is up to you.
 
@@ -58,7 +58,7 @@ ReGen already builds real sites:
 
 - **[LedAlert Field Manual](https://alert.critx.ai/)** — Documentation for LedAlert, another CritX project for spatial desktop notifications using WLED. [Documentation source](https://github.com/CritX-ai/LedAlert/tree/main/docs).
 - **[jan.toennemann.net](https://jan.toennemann.net/)** — a bilingual portfolio of values, photography, music and research.
-- **[ReGen's documentation](https://regen.critx.ai/)** — built by the tool it explains. [See the source](examples/build_docs.rs).
+- **[ReGen's documentation](https://regen.critx.ai/legacy/)** — built by the tool it explains. [See the source](examples/build_docs.rs).
 - **[CritX Workflow Suite — Hephaestus](https://critx.ai/workflow/)** — a custom Rust [`PageParser`](docs/reference.md#additional-page-formats-rust-api) turns Markdown documentation into ReGen pages with source-linked protocol and artifact exploration. [Source repository](https://github.com/CritX-ai/critx-workflow).
 - **[CritX CERT — Ares⁻¹](https://critx.ai/cert/)** — reuses the workflow suite's Markdown parser extension and shared documentation shell for its independently versioned assessment-tool documentation. [Source repository](https://github.com/CritX-ai/critx-cert).
 

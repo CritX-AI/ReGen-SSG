@@ -193,7 +193,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      DOCS_BASE_URL: https://regen.critx.ai/
+      DOCS_BASE_URL: https://regen.critx.ai/legacy/
     steps:
       - name: Check out the tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -387,8 +387,7 @@ jobs:
   pages:
     name: Verify documentation and coverage artifact
     needs: [aggregate, container]
-    if: ${{ !cancelled() && needs.aggregate.result == 'success' && needs.container.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.repository == 'CritX-ai/ReGen' && github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    if: ${{ !cancelled() && needs.aggregate.result == 'success' && needs.container.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.repository == 'CritX-AI/ReGen-SSG' && github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     permissions:
       contents: read
-      pages: read
     uses: ./.github/workflows/pages.yml

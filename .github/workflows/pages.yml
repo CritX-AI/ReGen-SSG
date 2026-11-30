@@ -1,4 +1,7 @@
-name: ReGen documentation on Pages
+name: ReGen legacy documentation
+
+# Builds and checks the documentation for https://regen.critx.ai/legacy/ and
+# retains it as an artifact. This workflow deploys nothing.
 
 on:
   workflow_call:
@@ -16,10 +19,10 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      pages: read
     env:
       CARGO_TERM_COLOR: always
       RUST_BACKTRACE: '1'
+      DOCS_BASE_URL: https://regen.critx.ai/legacy/
       DOCS_OUTPUT: regen-docs-primary/site
       DOCS_COMPARE: regen-docs-comparison/site
     steps:
@@ -34,34 +37,17 @@ jobs:
           name: coverage
           path: coverage
           digest-mismatch: error
-      - name: Read configured Pages metadata
-        id: pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-        with:
-          enablement: false
-      - name: Require the configured canonical custom domain
-        env:
-          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
-        run: |
-          if [ "${PAGES_BASE_URL%/}" != "https://regen.critx.ai" ]; then
-            printf '%s\n' 'Configure the Pages custom domain as regen.critx.ai before publishing; repository-path URLs are not the production site.' >&2
-            exit 1
-          fi
       - name: Install exact Rust toolchain
         run: rustup toolchain install 1.99.1 --profile minimal
       - name: Fetch the locked dependency graph
         run: cargo +1.99.1 fetch --locked
       - name: Build documentation and guide poem at independent roots
-        env:
-          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           mkdir -p "$RUNNER_TEMP/regen-docs-primary" "$RUNNER_TEMP/regen-docs-comparison"
-          cargo +1.99.1 run --release --frozen --example build_docs -- --base-url "$PAGES_BASE_URL" --output "$RUNNER_TEMP/$DOCS_OUTPUT" --coverage-badge coverage/coverage.json
-          cargo +1.99.1 run --release --frozen --example build_docs -- --base-url "$PAGES_BASE_URL" --output "$RUNNER_TEMP/$DOCS_COMPARE" --coverage-badge coverage/coverage.json
+          cargo +1.99.1 run --release --frozen --example build_docs -- --base-url "$DOCS_BASE_URL" --output "$RUNNER_TEMP/$DOCS_OUTPUT" --coverage-badge coverage/coverage.json
+          cargo +1.99.1 run --release --frozen --example build_docs -- --base-url "$DOCS_BASE_URL" --output "$RUNNER_TEMP/$DOCS_COMPARE" --coverage-badge coverage/coverage.json
       - name: Check rendered documentation, poem, manifests, and repeatability
-        env:
-          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
-        run: python3 scripts/check_docs.py --site "$RUNNER_TEMP/$DOCS_OUTPUT" --base-url "$PAGES_BASE_URL" --compare "$RUNNER_TEMP/$DOCS_COMPARE"
+        run: python3 scripts/check_docs.py --site "$RUNNER_TEMP/$DOCS_OUTPUT" --base-url "$DOCS_BASE_URL" --compare "$RUNNER_TEMP/$DOCS_COMPARE"
       - name: Upload only the generated static site
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0; nested upload-artifact is also SHA-pinned
         with:
