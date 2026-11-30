@@ -56,6 +56,7 @@ Rather skip the compiler? Use [cargo-binstall](docs/releasing.md#cargo-binstall)
 
 ReGen already builds real sites:
 
+- **[LedAlert Field Manual](https://alert.critx.ai/)** — Documentation for LedAlert, another CritX project for spatial desktop notifications using WLED. [Documentation source](https://github.com/CritX-ai/LedAlert/tree/main/docs).
 - **[ReGen's documentation](https://regen.critx.ai/legacy/)** — built by the tool it explains. [See the source](examples/build_docs.rs).
 - **[jan.toennemann.net](https://jan.toennemann.net/)** — a bilingual portfolio of values, photography, music and research.
 

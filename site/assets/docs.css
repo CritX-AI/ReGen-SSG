@@ -222,8 +222,9 @@ h1 { margin: 0; font-size: clamp(2.25rem, 4.5vw, 3.75rem); font-weight: 700; lin
   .home-page .page-header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 2rem; }
   .home-page .lead-curtain { margin: 0; }
 }
+/* One measure for the reading column: text, code, tables, figures and details share its width. */
+.doc-column { min-width: 0; max-inline-size: 70ch; }
 .prose { min-width: 0; overflow-wrap: anywhere; }
-.prose :where(p, ul, ol, dl, blockquote) { max-inline-size: 70ch; }
 .prose p { margin: 0 0 1.25rem; }
 .prose h2 { margin: 3rem 0 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--rule); font-size: 1.85rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
 .prose #build-and-upload { border-block-start: 0; padding-block-start: 0; }
@@ -276,7 +277,7 @@ code, pre, kbd, samp { font-family: var(--mono); }
 /* Native language and workflow controls keep the real files inspectable without scripts. */
 .poem-example, .poem-workflow { min-width: 0; margin: 0; padding: 0; border: 0; }
 .poem-example { display: grid; grid-template-columns: clamp(4.75rem, 12vw, 6.75rem) minmax(0, 1fr); grid-template-rows: 48px 48px 1fr; align-items: start; }
-.poem-intro { max-inline-size: 70ch; margin: 0 0 1.25rem; color: var(--silver); }
+.poem-intro { margin: 0 0 1.25rem; color: var(--silver); }
 .poem-language, .poem-stage, .poem-legend { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .poem-tab { display: flex; grid-column: 1; align-items: center; height: 48px; padding: 0.65rem; border-inline-start: 1px solid transparent; color: var(--silver); font: 400 0.85rem/1.4 var(--sans); cursor: pointer; }
 .poem-tab[for="poem-language-en"] { grid-row: 1; }
@@ -314,7 +315,7 @@ code, pre, kbd, samp { font-family: var(--mono); }
 /* A native-radio signal diagram: color identifies work, geometry shows causality. */
 .architecture-explorer { --arch-cyan: #2ed3d6; --arch-orange: #efa64b; --arch-green: #86caa5; --arch-error: #f87860; container-type: inline-size; min-width: 0; margin-block-end: 3rem; overflow-wrap: anywhere; }
 .architecture-explorer > h2 { margin: 0 0 1rem; font: 600 clamp(1.45rem, 3vw, 1.85rem)/1.2 var(--display); letter-spacing: -0.025em; text-wrap: balance; }
-.architecture-instruction { max-inline-size: 70ch; margin: 0 0 1.5rem; color: var(--muted); font-size: 0.85rem; }
+.architecture-instruction { margin: 0 0 1.5rem; color: var(--muted); font-size: 0.85rem; }
 .architecture-console { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; margin: 0; padding: 0; border: 0; }
 .architecture-software { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .architecture-choice, .architecture-legend { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

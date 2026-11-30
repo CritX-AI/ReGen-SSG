@@ -142,20 +142,22 @@
           </nav>
         </details>
         {% endif %}
-        {% if page.slug == "" %}
-        <div class="home-overview">
-          {% include "pipeline.html" %}
+        <div class="doc-column">
+          {% if page.slug == "" %}
+          <div class="home-overview">
+            {% include "pipeline.html" %}
+          </div>
+          {% elif page.slug == "architecture" %}
+          {% include "architecture.html" %}
+          {% endif %}
+          <div class="prose">{{ page.data.body_html | safe }}</div>
         </div>
-        {% elif page.slug == "architecture" %}
-        {% include "architecture.html" %}
-        {% endif %}
-        <div class="prose">{{ page.data.body_html | safe }}</div>
       </article>
     </main>
   </div>
 
   <footer class="site-footer">
-    <p>Built with ReGen, by <a href="https://critx.ai">CritX</a></p>
+    <p>Built with ReGen, by CritX</p>
   </footer>
   {% include "search.html" %}
 </body>
