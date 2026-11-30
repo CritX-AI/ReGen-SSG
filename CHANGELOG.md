@@ -6,6 +6,7 @@
 - Move the repository to `CritX-AI/ReGen-SSG`: the crate and VS Code extension metadata, README and documentation badges, release, CI and security links, generated source links and the container publication guard name it.
 - Run CI verification for pull requests into `main`, in a per-pull-request concurrency group that never displaces queued main runs; container image checks still run after merge.
 - Move the documentation to `https://regen.critx.ai/legacy/`; CI builds and checks the documentation artifact for that URL.
+- Make the dev tests and real-Caddy smoke deterministic on every CI platform: replace watched files atomically, keep the socket fixture below the macOS path limit, scope a Unix-only test import, and stop the system Caddy service the CI package starts.
 - Add `regen dev`: watch site inputs, rebuild source-annotated output into `.regen-dev/output` and serve it through a Caddy child bound to `127.0.0.1` with live reload, an error overlay that keeps the last good build, JSON events and stdin shutdown control.
 - Add Chromium and Firefox Manifest V3 extensions: Ctrl+Click opens the YAML line behind rendered text and Alt+Click opens the template line and column of an element; modifiers and the editor URL are configurable.
 - Add a dependency-free VS Code extension that starts and stops the dev server and opens files through a `vscode://critx.regen-ssg/open` handler limited to `content/` and `templates/` of sites in trusted workspace folders.

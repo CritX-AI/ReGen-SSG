@@ -124,6 +124,9 @@ jobs:
           curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
           sudo apt-get update
           sudo apt-get install --yes caddy=2.11.7
+          # The package starts a system Caddy whose admin API listens on :2019;
+          # the dev smoke requires that port to stay closed for ReGen's own Caddy.
+          sudo systemctl disable --now caddy
           caddy version
       - name: Install exact Rust toolchain for the real dev smoke
         run: rustup toolchain install 1.99.1 --profile minimal

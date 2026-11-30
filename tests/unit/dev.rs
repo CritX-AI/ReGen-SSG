@@ -1,6 +1,6 @@
 //! Dev orchestration against real builds, files and a fake Caddy process.
 
-use super::{Caddy, DevEvent, DevOptions, caddyfile, display_root, serve_dev};
+use super::{DevEvent, DevOptions, caddyfile, display_root, serve_dev};
 use crate::test_support::tempdir;
 use std::ffi::OsStr;
 use std::fs;
@@ -16,7 +16,26 @@ use std::time::Duration;
 use tempfile::TempDir;
 
 fn site() -> TempDir {
-    let temp = tempdir();
+    copy_minimal(tempdir())
+}
+
+/// A site below `/tmp`: Unix socket paths are limited to about 104 bytes, which
+/// control paths below macOS's per-user temporary directory exceed.
+#[cfg(unix)]
+fn short_site() -> TempDir {
+    let parent = fs::canonicalize("/tmp").expect("canonicalize /tmp");
+    copy_minimal(tempfile::tempdir_in(parent).expect("create a short fixture directory"))
+}
+
+/// Replace a watched input with one rename. The dev server polls while a test
+/// edits sources, and could otherwise read an in-place write half finished.
+fn replace(root: &Path, path: &Path, contents: impl AsRef<[u8]>) {
+    let staged = root.join(".regen-test-replacement");
+    fs::write(&staged, contents).unwrap();
+    fs::rename(&staged, path).unwrap();
+}
+
+fn copy_minimal(temp: TempDir) -> TempDir {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/minimal");
     for entry in walkdir::WalkDir::new(&source)
         .into_iter()
@@ -178,15 +197,15 @@ fn watcher_rebuilds_annotated_output_and_keeps_the_last_good_build() {
     assert!(html.contains("<script src=\"/__regen/client.js\" defer></script>"));
     assert_eq!(fs::read(root.join("dist/index.html")).unwrap(), release);
 
-    fs::write(
+    replace(
+        temp.path(),
         &page,
         original.replace("Is quiet now,", "Is very quiet now,"),
-    )
-    .unwrap();
+    );
     assert_eq!(next(&events).0, "built");
     assert!(home(&root).contains("Is very quiet now,"));
 
-    fs::write(&page, "title: [unterminated\n").unwrap();
+    replace(temp.path(), &page, "title: [unterminated\n");
     let (kind, generation, error) = next(&events);
     assert_eq!((kind, generation), ("failed", 3));
     assert!(error.contains("index.yaml"), "{error}");
@@ -259,7 +278,7 @@ fn initial_failure_defers_caddy_until_a_successful_rebuild() {
     assert!(error.contains("index.yaml"), "{error}");
     assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
 
-    fs::write(&page, original).unwrap();
+    replace(temp.path(), &page, original);
     assert_eq!(next(&receiver).0, "built");
     let (kind, _, url) = next(&receiver);
     assert_eq!(
@@ -344,7 +363,7 @@ fn deferred_caddy_start_failures_are_reported() {
     let (kind, generation, error) = next(&events);
     assert_eq!((kind, generation), ("failed", 1));
     assert!(error.contains("index.yaml"), "{error}");
-    fs::write(page, original).unwrap();
+    replace(temp.path(), &page, original);
     assert_eq!(next(&events).0, "built");
     let error = handle.join().unwrap().unwrap_err();
     assert!(
@@ -504,7 +523,11 @@ fn later_state_write_failure_preserves_previous_state() {
         handle.join().unwrap().unwrap();
         return;
     }
-    fs::write(&page, original.replace("Is quiet now,", "Is changed now,")).unwrap();
+    replace(
+        temp.path(),
+        &page,
+        original.replace("Is quiet now,", "Is changed now,"),
+    );
     let error = handle.join().unwrap().unwrap_err();
     drop(permissions);
 
@@ -544,7 +567,11 @@ fn later_state_rename_failure_preserves_previous_state() {
         return;
     }
 
-    fs::write(&page, original.replace("Is quiet now,", "Is changed now,")).unwrap();
+    replace(
+        temp.path(),
+        &page,
+        original.replace("Is quiet now,", "Is changed now,"),
+    );
     let error = handle.join().unwrap().unwrap_err();
     drop(permissions);
 
@@ -573,7 +600,11 @@ fn later_rebuild_rejects_nonregular_partial_state() {
     let partial = root.join(".regen-dev/control/state.json.partial");
     fs::create_dir(&partial).unwrap();
 
-    fs::write(&page, original.replace("Is quiet now,", "Is changed now,")).unwrap();
+    replace(
+        temp.path(),
+        &page,
+        original.replace("Is quiet now,", "Is changed now,"),
+    );
     let error = handle.join().unwrap().unwrap_err();
 
     assert!(
@@ -604,7 +635,11 @@ fn later_rebuild_rejects_nonregular_destination_state() {
     fs::write(&sentinel, &previous_state).unwrap();
     symlink(&sentinel, &destination).unwrap();
 
-    fs::write(&page, original.replace("Is quiet now,", "Is changed now,")).unwrap();
+    replace(
+        temp.path(),
+        &page,
+        original.replace("Is quiet now,", "Is changed now,"),
+    );
     handle.join().unwrap().unwrap_err();
 
     assert_eq!(fs::read(&sentinel).unwrap(), previous_state);
@@ -645,6 +680,8 @@ fn denied_caddyfile_write_is_reported_without_replacing_configuration() {
 #[cfg(unix)]
 #[test]
 fn caddy_start_rejects_nonregular_configuration_before_writing() {
+    use super::Caddy;
+
     let temp = site();
     let root = fs::canonicalize(temp.path()).unwrap();
     let control = root.join(".regen-dev/control");
@@ -747,7 +784,11 @@ fn unsafe_control_paths_fail_before_mutating_the_site_or_external_tree() {
         ".regen-dev/control/Caddyfile",
     ] {
         for kind in ["symlink", "wrong_type", "socket"] {
-            let temp = site();
+            let temp = if kind == "socket" {
+                short_site()
+            } else {
+                site()
+            };
             let outside = tempdir();
             let sentinel = outside.path().join("sentinel.txt");
             fs::write(&sentinel, b"outside bytes must not change").unwrap();

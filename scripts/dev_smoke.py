@@ -38,6 +38,13 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
+def replace(site, path, text):
+    """Replace a watched input with one rename; `regen dev` must not read it half written."""
+    staged = site / ".regen-smoke-replacement"
+    staged.write_text(text, encoding="utf-8")
+    staged.replace(path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", required=True, type=Path, help="regen executable under test")
@@ -75,13 +82,13 @@ def main():
 
             page = site / "content" / "en" / "pages" / "index.yaml"
             original = page.read_text(encoding="utf-8")
-            page.write_text(original.replace("Is quiet now,", "Is very quiet now,"), encoding="utf-8")
+            replace(site, page, original.replace("Is quiet now,", "Is very quiet now,"))
             require(event() == {"event": "built", "generation": 2, "pages": 2}, "rebuild event")
             require("Is very quiet now," in fetch(base + "/")[2], "rebuilt page served")
             require(json.loads(fetch(base + "/__regen/state.json")[2])["generation"] == 2, "state 2")
             observations["reloaded"] = True
 
-            page.write_text("title: [\n", encoding="utf-8")
+            replace(site, page, "title: [\n")
             failed = event()
             require(failed["event"] == "failed" and failed["generation"] == 3, "failure event")
             state = json.loads(fetch(base + "/__regen/state.json")[2])
